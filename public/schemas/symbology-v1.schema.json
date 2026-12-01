@@ -1,0 +1,528 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "symbology-v1.schema.json",
+  "title": "Texugo GIS Portal layer symbology",
+  "description": "A layer's style (renderer, symbol paint, polygon stroke, image point symbol, labels, zoom range and filter), exported from the map composer. Import it onto a layer of the same geometry. See docs/symbology-json.md.",
+  "type": "object",
+  "required": ["format", "version", "source", "symbology"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "map-creator/symbology"
+    },
+    "version": {
+      "const": 1
+    },
+    "exported_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "required": ["geometry"],
+      "properties": {
+        "layer_id": {
+          "type": "string",
+          "description": "The layer the file was exported from."
+        },
+        "title": {
+          "type": "string"
+        },
+        "geometry": {
+          "enum": ["point", "line", "polygon"],
+          "description": "The file applies only to layers of this geometry."
+        }
+      }
+    },
+    "symbology": {
+      "type": "object",
+      "required": ["renderer"],
+      "properties": {
+        "renderer": {
+          "$ref": "#/$defs/renderer"
+        },
+        "paint": {
+          "$ref": "#/$defs/paint"
+        },
+        "stroke": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stroke"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "zoom_range": {
+          "$ref": "#/$defs/zoomRange"
+        },
+        "filter": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/filter"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "marker": {
+          "description": "Points only: draw an image instead of the circle. The browser loads each image URL directly (the server must allow cross-origin use).",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/marker"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|(rgba?|hsla?)\\([^()]*\\)|[a-zA-Z]+)$"
+    },
+    "unit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "px": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "zoom": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 24
+    },
+    "nullableZoom": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/zoom"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "renderer": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/simpleRenderer"
+        },
+        {
+          "$ref": "#/$defs/graduatedRenderer"
+        },
+        {
+          "$ref": "#/$defs/categorizedRenderer"
+        }
+      ]
+    },
+    "simpleRenderer": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "const": "simple"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "graduatedRenderer": {
+      "type": "object",
+      "required": [
+        "type",
+        "field",
+        "method",
+        "classes",
+        "breaks",
+        "min",
+        "max",
+        "ramp",
+        "colors",
+        "mode"
+      ],
+      "properties": {
+        "type": {
+          "const": "graduated"
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A numeric field."
+        },
+        "method": {
+          "enum": ["quantile", "equal", "jenks", "manual"]
+        },
+        "classes": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9
+        },
+        "breaks": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 8,
+          "description": "Inner class boundaries, ascending (classes - 1 values)."
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "ramp": {
+          "type": "string"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "maxItems": 9,
+          "description": "One colour per class, low to high."
+        },
+        "mode": {
+          "enum": ["classed", "continuous"]
+        },
+        "size": {
+          "description": "Points only: radius grows with the class.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["from", "to"],
+              "properties": {
+                "from": {
+                  "$ref": "#/$defs/px"
+                },
+                "to": {
+                  "$ref": "#/$defs/px"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "null_color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "categorizedRenderer": {
+      "type": "object",
+      "required": ["type", "field", "ramp", "categories", "other_color"],
+      "properties": {
+        "type": {
+          "const": "categorized"
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ramp": {
+          "type": "string"
+        },
+        "categories": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "required": ["value", "color"],
+            "properties": {
+              "value": {
+                "type": ["string", "number", "boolean"]
+              },
+              "color": {
+                "$ref": "#/$defs/color"
+              },
+              "label": {
+                "type": ["string", "null"]
+              },
+              "image": {
+                "description": "Image points: this category's own image (others use the marker's).",
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/imageUrl"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "other_color": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "paint": {
+      "type": "object",
+      "description": "Constant MapLibre paint values. Only the ones for the file's geometry are applied.",
+      "properties": {
+        "circle-radius": {
+          "$ref": "#/$defs/px"
+        },
+        "circle-opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "circle-stroke-color": {
+          "$ref": "#/$defs/color"
+        },
+        "circle-stroke-width": {
+          "$ref": "#/$defs/px"
+        },
+        "circle-stroke-opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "line-width": {
+          "$ref": "#/$defs/px"
+        },
+        "line-opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "fill-opacity": {
+          "$ref": "#/$defs/unit"
+        }
+      }
+    },
+    "stroke": {
+      "type": "object",
+      "description": "Polygon outline.",
+      "required": ["color", "opacity", "width"],
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "width": {
+          "$ref": "#/$defs/px"
+        }
+      }
+    },
+    "label": {
+      "type": "object",
+      "required": ["field", "size", "color", "halo"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "halo": {
+          "$ref": "#/$defs/color"
+        },
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "halo_opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "halo_width": {
+          "$ref": "#/$defs/px"
+        },
+        "min_zoom": {
+          "$ref": "#/$defs/nullableZoom"
+        },
+        "max_zoom": {
+          "$ref": "#/$defs/nullableZoom"
+        },
+        "placement": {
+          "enum": ["point", "line", "line-center"]
+        },
+        "anchor": {
+          "enum": [
+            "auto",
+            "center",
+            "left",
+            "right",
+            "top",
+            "bottom",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right"
+          ]
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "distance": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "rotation_alignment": {
+          "enum": ["auto", "map", "viewport", "viewport-glyph"]
+        },
+        "pitch_alignment": {
+          "enum": ["auto", "map", "viewport"]
+        },
+        "keep_upright": {
+          "type": "boolean"
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_angle": {
+          "type": "number"
+        },
+        "justify": {
+          "enum": ["auto", "left", "center", "right"]
+        },
+        "max_width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "line_height": {
+          "type": "number"
+        },
+        "letter_spacing": {
+          "type": "number"
+        },
+        "transform": {
+          "enum": ["none", "uppercase", "lowercase"]
+        },
+        "overlap": {
+          "enum": ["never", "always", "cooperative"]
+        },
+        "ignore_placement": {
+          "type": "boolean"
+        },
+        "padding": {
+          "type": "number",
+          "minimum": 0
+        },
+        "avoid_edges": {
+          "type": "boolean"
+        }
+      }
+    },
+    "zoomRange": {
+      "type": "object",
+      "description": "Zoom levels the layer is drawn at (min inclusive, max exclusive); null = no limit.",
+      "required": ["min", "max"],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/nullableZoom"
+        },
+        "max": {
+          "$ref": "#/$defs/nullableZoom"
+        }
+      }
+    },
+    "filterNode": {
+      "type": "object",
+      "description": "A CQL2-JSON expression, e.g. {\"op\": \">\", \"args\": [{\"property\": \"dbh\"}, 20]}.",
+      "required": ["op", "args"],
+      "properties": {
+        "op": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "array"
+        }
+      }
+    },
+    "filter": {
+      "type": "object",
+      "required": ["mode", "ast", "cql2_text"],
+      "properties": {
+        "mode": {
+          "enum": ["builder", "text"]
+        },
+        "ast": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/filterNode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cql2_text": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "imageUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^[hH][tT][tT][pP][sS]?://\\S+$",
+      "description": "A public http(s) address of a PNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG image (at most 1 MB and 4096 x 4096 pixels)."
+    },
+    "marker": {
+      "type": "object",
+      "required": ["url", "size"],
+      "properties": {
+        "url": {
+          "$ref": "#/$defs/imageUrl"
+        },
+        "size": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 128,
+          "description": "Longest side of the image, px."
+        },
+        "opacity": {
+          "$ref": "#/$defs/unit"
+        },
+        "rotate": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "description": "Degrees clockwise."
+        },
+        "allow_overlap": {
+          "type": "boolean",
+          "description": "Draw every symbol, even where they overlap (default true)."
+        }
+      }
+    }
+  }
+}

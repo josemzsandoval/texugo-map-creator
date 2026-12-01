@@ -1,0 +1,65 @@
+@import './theme.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Identify popup (map/IdentifyPopup.tsx): the React content fills the card edge to edge. */
+.map-creator-popup .maplibregl-popup-content {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  box-shadow:
+    0 10px 25px -5px rgb(15 23 42 / 0.25),
+    0 4px 8px -4px rgb(15 23 42 / 0.15);
+}
+
+/* Dark mode: MapLibre's own controls and popups (the basemap itself stays as served). */
+.dark .maplibregl-ctrl-group,
+.dark .maplibregl-ctrl-attrib,
+.dark .maplibregl-ctrl-scale {
+  background-color: rgb(var(--surface) / 0.9);
+  color: rgb(var(--slate-700));
+}
+.dark .maplibregl-ctrl-group button + button {
+  border-top-color: rgb(var(--slate-200));
+}
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+.dark .maplibregl-ctrl-attrib a {
+  color: rgb(var(--slate-700));
+}
+.dark .maplibregl-ctrl-scale {
+  border-color: rgb(var(--slate-500));
+}
+.dark .maplibregl-popup-content {
+  background-color: rgb(var(--surface));
+  color: rgb(var(--slate-900));
+}
+.dark .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.dark .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.dark .maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: rgb(var(--surface));
+}
+.dark .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.dark .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.dark .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: rgb(var(--surface));
+}
+.dark .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: rgb(var(--surface));
+}
+.dark .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: rgb(var(--surface));
+}
+
+/* Touch screens: text fields at 16px or more, or iOS zooms the page into them on focus
+   (!important: the fields set smaller Tailwind text sizes). */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}

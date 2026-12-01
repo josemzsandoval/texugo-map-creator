@@ -1,0 +1,567 @@
+/**
+ * Turn what the user typed (a URL, a file, a service address) into a MapLibre source
+ * plus the details the composer keeps in `metadata.map_creator.sources`.
+ *
+ * Every source is self-describing in the exported style: GeoJSON by URL or inline,
+ * OGC API Features and WFS as GeoJSON request URLs, tiles by template or TileJSON,
+ * PMTiles through the `pmtiles://` protocol, WMS as a GetMap tile template.
+ * All requests come from the browser, so services must allow cross-origin use (CORS).
+ */
+import type { SourceSpecification } from 'maplibre-gl';
+import { PMTiles } from 'pmtiles';
+
+import { asCollection, fetchGeoJson } from '@/data/features';
+import { newId, type InnerLayer, type SourceInfo } from '@/document/meta';
+import type { AddableSource, NewLayer } from '@/features/composer/styleModel';
+import type { GeoCollection } from '@/map/types';
+
+import { extentOf, layersFor } from './geojson';
+
+type Extent = [number, number, number, number];
+
+export class SourceError extends Error {}
+
+/** Default feature limit for OGC API Features and WFS requests. */
+export const DEFAULT_FEATURE_LIMIT = 1000;
+
+function absolute(url: string): string {
+  try {
+    return new URL(url.trim(), location.href).href;
+  } catch {
+    throw new SourceError(`Not a valid URL: ${url}`);
+  }
+}
+
+function titleFromUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const last = u.pathname.split('/').filter(Boolean).pop() ?? u.hostname;
+    return decodeURIComponent(last).replace(/\.(geo)?json$/i, '') || u.hostname;
+  } catch {
+    return url;
+  }
+}
+
+async function getJson(url: string): Promise<Record<string, unknown>> {
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { Accept: 'application/json' } });
+  } catch {
+    throw new SourceError(
+      `Could not reach ${url} (the server may be down or not allow cross-origin requests).`,
+    );
+  }
+  if (!res.ok) throw new SourceError(`${url} answered ${res.status} ${res.statusText}`.trim());
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    throw new SourceError(`${url} did not answer with JSON.`);
+  }
+}
+
+async function getXml(url: string): Promise<Document> {
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch {
+    throw new SourceError(
+      `Could not reach ${url} (the server may be down or not allow cross-origin requests).`,
+    );
+  }
+  if (!res.ok) throw new SourceError(`${url} answered ${res.status} ${res.statusText}`.trim());
+  const doc = new DOMParser().parseFromString(await res.text(), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) {
+    throw new SourceError(`${url} did not answer with XML capabilities.`);
+  }
+  const ex = byTag(doc, 'ExceptionText')[0] ?? byTag(doc, 'ServiceException')[0];
+  if (ex) throw new SourceError(ex.textContent?.trim() || 'The service reported an error.');
+  return doc;
+}
+
+function geojsonSource(
+  id: string,
+  data: string | GeoCollection,
+  info: SourceInfo,
+  layers: NewLayer[],
+) {
+  const source: SourceSpecification = { type: 'geojson', data: data as never };
+  return { id, source, info, layers } satisfies AddableSource;
+}
+
+// --- GeoJSON ----------------------------------------------------------------------------
+
+export async function geojsonFromUrl(url: string, title?: string): Promise<AddableSource> {
+  const href = absolute(url);
+  let fc: GeoCollection;
+  try {
+    fc = await fetchGeoJson(href);
+  } catch (e) {
+    throw new SourceError(
+      `Could not load ${href}: ${e instanceof Error ? e.message : String(e)} (the server must allow cross-origin requests).`,
+    );
+  }
+  if (!fc.features.length) throw new SourceError('The file has no features.');
+  const extent = extentOf(fc);
+  return geojsonSource(
+    newId('src'),
+    href,
+    {
+      kind: 'geojson-url',
+      title: title?.trim() || titleFromUrl(href),
+      url: href,
+      ...(extent ? { extent } : {}),
+    },
+    layersFor(fc),
+  );
+}
+
+/** Files larger than this are refused (they would be embedded in the exported JSON). */
+export const MAX_INLINE_BYTES = 20 * 1024 * 1024;
+
+export async function geojsonFromFile(file: File): Promise<AddableSource> {
+  if (file.size > MAX_INLINE_BYTES) {
+    throw new SourceError('The file is larger than 20 MB: host it and add it by URL instead.');
+  }
+  let fc: GeoCollection;
+  try {
+    fc = asCollection(JSON.parse(await file.text()));
+  } catch {
+    throw new SourceError('The file is not valid JSON.');
+  }
+  if (!fc.features.length) throw new SourceError('The file has no GeoJSON features.');
+  const extent = extentOf(fc);
+  return geojsonSource(
+    newId('src'),
+    fc,
+    {
+      kind: 'geojson-file',
+      title: file.name.replace(/\.(geo)?json$/i, ''),
+      ...(extent ? { extent } : {}),
+    },
+    layersFor(fc),
+  );
+}
+
+// --- vector and raster tiles -------------------------------------------------------------
+
+export interface TileOptions {
+  title?: string;
+  minzoom?: number;
+  maxzoom?: number;
+  attribution?: string;
+}
+
+/** XYZ vector tiles: one style layer per inner layer (drawn as `type`). */
+export function vectorXyz(
+  template: string,
+  innerLayers: { id: string; type: 'circle' | 'line' | 'fill' }[],
+  opts: TileOptions = {},
+): AddableSource {
+  if (!/\{z\}/.test(template)) throw new SourceError('The tile URL needs {z}, {x} and {y}.');
+  if (!innerLayers.length) throw new SourceError('Give at least one source layer name.');
+  const tiles = [template.trim()];
+  return {
+    id: newId('src'),
+    source: {
+      type: 'vector',
+      tiles,
+      minzoom: opts.minzoom ?? 0,
+      maxzoom: opts.maxzoom ?? 14,
+      ...(opts.attribution ? { attribution: opts.attribution } : {}),
+    },
+    info: {
+      kind: 'vector-xyz',
+      title: opts.title?.trim() || titleFromUrl(template.replace(/\{.*$/, '')),
+      url: template.trim(),
+      inner_layers: innerLayers.map((l) => ({ id: l.id })),
+    },
+    layers: innerLayers.map((l) => ({ type: l.type, source_layer: l.id })),
+  };
+}
+
+export function rasterXyz(
+  template: string,
+  opts: TileOptions & { tileSize?: number } = {},
+): AddableSource {
+  if (!/\{z\}|\{bbox-epsg-3857\}|\{quadkey\}/.test(template)) {
+    throw new SourceError('The tile URL needs {z}, {x} and {y} (or {bbox-epsg-3857}).');
+  }
+  return {
+    id: newId('src'),
+    source: {
+      type: 'raster',
+      tiles: [template.trim()],
+      tileSize: opts.tileSize ?? 256,
+      minzoom: opts.minzoom ?? 0,
+      maxzoom: opts.maxzoom ?? 22,
+      ...(opts.attribution ? { attribution: opts.attribution } : {}),
+    },
+    info: {
+      kind: 'raster-xyz',
+      title: opts.title?.trim() || titleFromUrl(template.replace(/\{.*$/, '')),
+      url: template.trim(),
+    },
+    layers: [{ type: 'raster' }],
+  };
+}
+
+interface VectorLayerMeta {
+  id: string;
+  fields?: Record<string, string>;
+  geometry_type?: string;
+}
+
+function innerLayersOf(meta: unknown): InnerLayer[] {
+  const vl = (meta as { vector_layers?: VectorLayerMeta[] } | null)?.vector_layers;
+  return Array.isArray(vl)
+    ? vl
+        .filter((l) => typeof l?.id === 'string')
+        .map((l) => ({ id: l.id, ...(l.fields ? { fields: l.fields } : {}) }))
+    : [];
+}
+
+/** Guess how to draw an inner layer from TileStats or its name. */
+function guessType(meta: unknown, id: string): 'circle' | 'line' | 'fill' {
+  const stats = (
+    meta as { tilestats?: { layers?: { layer: string; geometry?: string }[] } } | null
+  )?.tilestats?.layers?.find((l) => l.layer === id)?.geometry;
+  if (stats) return /point/i.test(stats) ? 'circle' : /line/i.test(stats) ? 'line' : 'fill';
+  if (/road|street|rail|river|line|transport|boundary|path|waterway/i.test(id)) return 'line';
+  if (/poi|place|label|point|housenumber|stop/i.test(id)) return 'circle';
+  return 'fill';
+}
+
+function boundsOf(b: unknown): Extent | undefined {
+  return Array.isArray(b) && b.length === 4 && b.every((n) => typeof n === 'number')
+    ? (b as Extent)
+    : undefined;
+}
+
+export async function tileJson(url: string, title?: string): Promise<AddableSource> {
+  const href = absolute(url);
+  const tj = await getJson(href);
+  const inner = innerLayersOf(tj);
+  const extent = boundsOf(tj.bounds);
+  const name = title?.trim() || (typeof tj.name === 'string' ? tj.name : titleFromUrl(href));
+  if (!Array.isArray(tj.tiles))
+    throw new SourceError('This is not a TileJSON document (no "tiles").');
+  const vector = inner.length > 0 || tj.format === 'pbf';
+  return {
+    id: newId('src'),
+    source: vector ? { type: 'vector', url: href } : { type: 'raster', url: href, tileSize: 256 },
+    info: {
+      kind: 'tilejson',
+      title: name,
+      url: href,
+      ...(extent ? { extent } : {}),
+      ...(vector ? { inner_layers: inner } : {}),
+    },
+    layers: vector
+      ? inner.map((l) => ({ type: guessType(tj, l.id), source_layer: l.id }))
+      : [{ type: 'raster' }],
+  };
+}
+
+const PMTILES_RASTER = new Set([2, 3, 4, 6]); // png, jpeg, webp, avif
+
+export async function pmtilesSource(url: string, title?: string): Promise<AddableSource> {
+  const href = absolute(url.replace(/^pmtiles:\/\//, ''));
+  let header;
+  let meta: unknown;
+  try {
+    const file = new PMTiles(href);
+    header = await file.getHeader();
+    meta = await file.getMetadata();
+  } catch (e) {
+    throw new SourceError(
+      `Could not read the PMTiles file: ${e instanceof Error ? e.message : String(e)} (the server must allow cross-origin range requests).`,
+    );
+  }
+  const extent: Extent = [header.minLon, header.minLat, header.maxLon, header.maxLat];
+  const name =
+    title?.trim() ||
+    (typeof (meta as { name?: unknown })?.name === 'string'
+      ? (meta as { name: string }).name
+      : titleFromUrl(href).replace(/\.pmtiles$/i, ''));
+  const attribution = (meta as { attribution?: unknown })?.attribution;
+  const common = {
+    url: `pmtiles://${href}`,
+    minzoom: header.minZoom,
+    maxzoom: header.maxZoom,
+    ...(typeof attribution === 'string' ? { attribution } : {}),
+  };
+  if (PMTILES_RASTER.has(header.tileType)) {
+    return {
+      id: newId('src'),
+      source: { type: 'raster', tileSize: 256, ...common },
+      info: { kind: 'pmtiles', title: name, url: href, extent },
+      layers: [{ type: 'raster' }],
+    };
+  }
+  const inner = innerLayersOf(meta);
+  if (!inner.length) throw new SourceError('The PMTiles file lists no vector layers.');
+  return {
+    id: newId('src'),
+    source: { type: 'vector', ...common },
+    info: { kind: 'pmtiles', title: name, url: href, extent, inner_layers: inner },
+    layers: inner.map((l) => ({ type: guessType(meta, l.id), source_layer: l.id })),
+  };
+}
+
+// --- OGC services -----------------------------------------------------------------------
+
+function byTag(node: Document | Element, name: string): Element[] {
+  return [...node.getElementsByTagNameNS('*', name)];
+}
+
+function childText(el: Element, name: string): string {
+  for (const c of el.children) if (c.localName === name) return c.textContent?.trim() ?? '';
+  return '';
+}
+
+function serviceUrl(base: string, params: Record<string, string>): string {
+  const u = new URL(absolute(base));
+  // Drop the parameters we set ourselves (any case), keep the rest (e.g. map=…).
+  const ours = new Set(Object.keys(params).map((k) => k.toLowerCase()));
+  for (const k of [...u.searchParams.keys()])
+    if (ours.has(k.toLowerCase())) u.searchParams.delete(k);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  return u.href;
+}
+
+export interface ServiceLayer {
+  name: string;
+  title: string;
+  extent?: Extent;
+}
+
+export interface WmsCapabilities {
+  version: string;
+  layers: ServiceLayer[];
+}
+
+export async function wmsCapabilities(url: string): Promise<WmsCapabilities> {
+  const doc = await getXml(serviceUrl(url, { SERVICE: 'WMS', REQUEST: 'GetCapabilities' }));
+  const version = doc.documentElement.getAttribute('version') ?? '1.3.0';
+  const layers: ServiceLayer[] = [];
+  for (const el of byTag(doc, 'Layer')) {
+    const name = childText(el, 'Name');
+    if (!name) continue;
+    let extent: Extent | undefined;
+    const ex = [...el.children].find((c) => c.localName === 'EX_GeographicBoundingBox');
+    const ll = [...el.children].find((c) => c.localName === 'LatLonBoundingBox');
+    if (ex) {
+      const v = [
+        'westBoundLongitude',
+        'southBoundLatitude',
+        'eastBoundLongitude',
+        'northBoundLatitude',
+      ].map((k) => Number(childText(ex, k)));
+      if (v.every(Number.isFinite)) extent = v as Extent;
+    } else if (ll) {
+      const v = ['minx', 'miny', 'maxx', 'maxy'].map((k) => Number(ll.getAttribute(k)));
+      if (v.every(Number.isFinite)) extent = v as Extent;
+    }
+    layers.push({ name, title: childText(el, 'Title') || name, ...(extent ? { extent } : {}) });
+  }
+  if (!layers.length) throw new SourceError('The WMS lists no named layers.');
+  return { version, layers };
+}
+
+/** A WMS as raster tiles: GetMap with the tile's Web Mercator box. */
+export function wmsSource(
+  url: string,
+  version: string,
+  layers: ServiceLayer[],
+  opts: { title?: string; format?: string; transparent?: boolean } = {},
+): AddableSource {
+  if (!layers.length) throw new SourceError('Pick at least one layer.');
+  const v13 = version.startsWith('1.3');
+  const base = serviceUrl(url, {
+    SERVICE: 'WMS',
+    REQUEST: 'GetMap',
+    VERSION: v13 ? '1.3.0' : '1.1.1',
+    LAYERS: layers.map((l) => l.name).join(','),
+    STYLES: '',
+    FORMAT: opts.format ?? 'image/png',
+    TRANSPARENT: opts.transparent === false ? 'FALSE' : 'TRUE',
+    [v13 ? 'CRS' : 'SRS']: 'EPSG:3857',
+    WIDTH: '256',
+    HEIGHT: '256',
+  });
+  // The placeholder must stay unencoded for MapLibre to fill it in.
+  const tile = `${base}&BBOX={bbox-epsg-3857}`;
+  const extents = layers.map((l) => l.extent).filter((e): e is Extent => !!e);
+  const extent = extents.length
+    ? (extents.reduce((a, b) => [
+        Math.min(a[0], b[0]),
+        Math.min(a[1], b[1]),
+        Math.max(a[2], b[2]),
+        Math.max(a[3], b[3]),
+      ]) as Extent)
+    : undefined;
+  return {
+    id: newId('src'),
+    source: { type: 'raster', tiles: [tile], tileSize: 256 },
+    info: {
+      kind: 'wms',
+      title: opts.title?.trim() || layers.map((l) => l.title).join(', '),
+      url: absolute(url),
+      params: { layers: layers.map((l) => l.name).join(','), version: v13 ? '1.3.0' : '1.1.1' },
+      ...(extent ? { extent } : {}),
+    },
+    layers: [{ type: 'raster' }],
+  };
+}
+
+export interface OgcCollection extends ServiceLayer {
+  /** The GeoJSON items URL. */
+  items: string;
+}
+
+interface OgcLink {
+  rel?: string;
+  type?: string;
+  href?: string;
+}
+
+function itemsLink(collection: { id: string; links?: OgcLink[] }, base: string): string {
+  const links = collection.links ?? [];
+  const items =
+    links.find((l) => l.rel === 'items' && /geo\+json/.test(l.type ?? '')) ??
+    links.find((l) => l.rel === 'items');
+  if (items?.href) return new URL(items.href, base).href;
+  return new URL(
+    `collections/${encodeURIComponent(collection.id)}/items`,
+    base.replace(/\/?$/, '/'),
+  ).href;
+}
+
+/** The collections of an OGC API Features service (landing page or /collections URL). */
+export async function ogcCollections(url: string): Promise<OgcCollection[]> {
+  const href = absolute(url).replace(/\?.*$/, '');
+  const single = /\/collections\/[^/]+\/?$/.test(href);
+  const root = single
+    ? href.replace(/\/collections\/[^/]+\/?$/, '/')
+    : href.replace(/\/collections\/?$/, '/');
+  const listUrl = single ? href : new URL('collections', root.replace(/\/?$/, '/')).href;
+  const json = await getJson(`${listUrl}?f=json`);
+  const list = (single ? [json] : (json.collections as unknown[])) ?? [];
+  if (!Array.isArray(list) || !list.length)
+    throw new SourceError('The service lists no collections.');
+  return list
+    .filter(
+      (
+        c,
+      ): c is {
+        id: string;
+        title?: string;
+        links?: OgcLink[];
+        extent?: { spatial?: { bbox?: number[][] } };
+      } => typeof (c as { id?: unknown })?.id === 'string',
+    )
+    .map((c) => {
+      const extent = boundsOf(c.extent?.spatial?.bbox?.[0]);
+      return {
+        name: c.id,
+        title: c.title || c.id,
+        items: itemsLink(c, root),
+        ...(extent ? { extent } : {}),
+      };
+    });
+}
+
+async function sampleLayers(url: string): Promise<{ layers: NewLayer[]; extent?: Extent }> {
+  try {
+    const fc = await fetchGeoJson(url);
+    const extent = extentOf(fc);
+    return { layers: layersFor(fc), ...(extent ? { extent } : {}) };
+  } catch (e) {
+    throw new SourceError(
+      `Could not load the features: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
+}
+
+export async function ogcSource(
+  service: string,
+  c: OgcCollection,
+  limit = DEFAULT_FEATURE_LIMIT,
+): Promise<AddableSource> {
+  const u = new URL(c.items);
+  u.searchParams.set('f', 'json');
+  u.searchParams.set('limit', String(limit));
+  const data = u.href;
+  const { layers, extent } = await sampleLayers(data);
+  return geojsonSource(
+    newId('src'),
+    data,
+    {
+      kind: 'ogcapi',
+      title: c.title,
+      url: absolute(service),
+      params: { collection: c.name, limit },
+      ...((extent ?? c.extent) ? { extent: extent ?? c.extent } : {}),
+    },
+    layers,
+  );
+}
+
+export interface WfsCapabilities {
+  version: string;
+  layers: ServiceLayer[];
+}
+
+export async function wfsCapabilities(url: string): Promise<WfsCapabilities> {
+  const doc = await getXml(serviceUrl(url, { SERVICE: 'WFS', REQUEST: 'GetCapabilities' }));
+  const version = doc.documentElement.getAttribute('version') ?? '2.0.0';
+  const layers: ServiceLayer[] = [];
+  for (const el of byTag(doc, 'FeatureType')) {
+    const name = childText(el, 'Name');
+    if (!name) continue;
+    let extent: Extent | undefined;
+    const wgs = [...el.children].find((c) => c.localName === 'WGS84BoundingBox');
+    if (wgs) {
+      const lc = childText(wgs, 'LowerCorner').split(/\s+/).map(Number);
+      const uc = childText(wgs, 'UpperCorner').split(/\s+/).map(Number);
+      const v = [lc[0], lc[1], uc[0], uc[1]];
+      if (v.every((n) => Number.isFinite(n))) extent = v as Extent;
+    }
+    layers.push({ name, title: childText(el, 'Title') || name, ...(extent ? { extent } : {}) });
+  }
+  if (!layers.length) throw new SourceError('The WFS lists no feature types.');
+  return { version, layers };
+}
+
+/**
+ * A WFS feature type as GeoJSON (WFS 1.1.0 GetFeature, EPSG:4326 in lon/lat order,
+ * `outputFormat=application/json`; GeoServer, MapServer and QGIS Server support it).
+ */
+export async function wfsSource(
+  url: string,
+  layer: ServiceLayer,
+  limit = DEFAULT_FEATURE_LIMIT,
+): Promise<AddableSource> {
+  const data = serviceUrl(url, {
+    SERVICE: 'WFS',
+    VERSION: '1.1.0',
+    REQUEST: 'GetFeature',
+    TYPENAME: layer.name,
+    OUTPUTFORMAT: 'application/json',
+    SRSNAME: 'EPSG:4326',
+    MAXFEATURES: String(limit),
+  });
+  const { layers, extent } = await sampleLayers(data);
+  return geojsonSource(
+    newId('src'),
+    data,
+    {
+      kind: 'wfs',
+      title: layer.title,
+      url: absolute(url),
+      params: { typename: layer.name, limit },
+      ...((extent ?? layer.extent) ? { extent: extent ?? layer.extent } : {}),
+    },
+    layers,
+  );
+}

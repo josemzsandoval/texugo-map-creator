@@ -1,0 +1,108 @@
+{
+  "version": 8,
+  "name": "Vector tiles and WMS",
+  "center": [0, 30],
+  "zoom": 1.5,
+  "sources": {
+    "src_countries": {
+      "type": "vector",
+      "url": "https://demotiles.maplibre.org/tiles/tiles.json"
+    },
+    "src_wms": {
+      "type": "raster",
+      "tiles": [
+        "https://ows.terrestris.de/osm/service?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=OSM-Overlay-WMS&STYLES=&FORMAT=image%2Fpng&TRANSPARENT=TRUE&CRS=EPSG%3A3857&WIDTH=256&HEIGHT=256&BBOX={bbox-epsg-3857}"
+      ],
+      "tileSize": 256,
+      "attribution": "© terrestris, © OpenStreetMap contributors"
+    }
+  },
+  "layers": [
+    {
+      "id": "lyr_b61a0589",
+      "type": "fill",
+      "source": "src_countries",
+      "source-layer": "countries",
+      "paint": {
+        "fill-color": "#2f9e5b",
+        "fill-opacity": 0.4
+      },
+      "metadata": {
+        "map_creator": {
+          "layer_id": "src_countries",
+          "source_layer": "countries",
+          "renderer": {
+            "type": "simple"
+          },
+          "filter": null,
+          "stroke": {
+            "color": "#243044",
+            "opacity": 0.8,
+            "width": 0.8
+          }
+        }
+      }
+    },
+    {
+      "source": "src_countries",
+      "source-layer": "countries",
+      "layout": {
+        "line-join": "round"
+      },
+      "id": "lyr_b61a0589__outline",
+      "type": "line",
+      "paint": {
+        "line-color": "#243044",
+        "line-width": 0.8,
+        "line-opacity": 0.8
+      },
+      "metadata": {
+        "map_creator": {
+          "derived": true
+        }
+      }
+    },
+    {
+      "id": "lyr_513c177b",
+      "type": "raster",
+      "source": "src_wms",
+      "paint": {
+        "raster-opacity": 1
+      },
+      "metadata": {
+        "map_creator": {
+          "layer_id": "src_wms"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "map_creator": {
+      "schema_version": 1,
+      "title": "Vector tiles and WMS",
+      "sources": {
+        "src_countries": {
+          "kind": "tilejson",
+          "title": "Countries (MapLibre demo tiles)",
+          "url": "https://demotiles.maplibre.org/tiles/tiles.json",
+          "inner_layers": [
+            {
+              "id": "countries"
+            }
+          ]
+        },
+        "src_wms": {
+          "kind": "wms",
+          "title": "OSM overlay (terrestris WMS)",
+          "url": "https://ows.terrestris.de/osm/service",
+          "params": {
+            "layers": "OSM-Overlay-WMS",
+            "version": "1.3.0"
+          }
+        }
+      },
+      "deck": [],
+      "description": "MapLibre demo vector tiles (countries) under a WMS layer."
+    }
+  }
+}

@@ -1,0 +1,563 @@
+/**
+ * Add data to the map: GeoJSON (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
+ * raster tiles and WMS, OGC API Features and WFS.
+ */
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { Dialog, DialogContent } from '@/components/ui/Dialog';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
+import { Segmented } from '@/components/ui/Segmented';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { useComposer } from '@/features/composer/composerSlice';
+import type { AddableSource } from '@/features/composer/styleModel';
+import { selectClass } from '@/features/composer/SymbologyEditor';
+import {
+  DEFAULT_FEATURE_LIMIT,
+  geojsonFromFile,
+  geojsonFromUrl,
+  ogcCollections,
+  ogcSource,
+  pmtilesSource,
+  rasterXyz,
+  SourceError,
+  tileJson,
+  vectorXyz,
+  wfsCapabilities,
+  wfsSource,
+  wmsCapabilities,
+  wmsSource,
+  type OgcCollection,
+  type ServiceLayer,
+} from '@/sources/build';
+
+function errorText(e: unknown): string {
+  if (e instanceof SourceError || e instanceof Error) return e.message;
+  return String(e);
+}
+
+/** Runs an async build and adds its result; shows the error otherwise. */
+function useAdder(onDone: () => void) {
+  const add = useComposer((s) => s.addSource);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (build: () => Promise<AddableSource> | AddableSource) => {
+    setBusy(true);
+    setError(null);
+    try {
+      add(await build());
+      onDone();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, setError, run };
+}
+
+function Form({
+  onSubmit,
+  error,
+  children,
+}: {
+  onSubmit: () => void;
+  error: string | null;
+  children: ReactNode;
+}) {
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    onSubmit();
+  };
+  return (
+    <form className="space-y-3" onSubmit={submit}>
+      {children}
+      {error && <Alert tone="error">{error}</Alert>}
+    </form>
+  );
+}
+
+function GeoJsonTab({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const { busy, error, run } = useAdder(onDone);
+  const [mode, setMode] = useState<'url' | 'file'>('url');
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  return (
+    <Form
+      error={error}
+      onSubmit={() =>
+        void run(() =>
+          mode === 'url' ? geojsonFromUrl(url, title) : geojsonFromFile(file as File),
+        )
+      }
+    >
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'url', label: t('From a URL') },
+          { value: 'file', label: t('From a file') },
+        ]}
+        label={t('GeoJSON from')}
+      />
+      {mode === 'url' ? (
+        <>
+          <Field
+            id="gj-url"
+            label={t('GeoJSON URL')}
+            hint={t('The server must allow cross-origin requests (CORS).')}
+          >
+            <Input
+              id="gj-url"
+              type="url"
+              required
+              placeholder="https://example.org/data.geojson"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </Field>
+          <Field id="gj-title" label={t('Title (optional)')}>
+            <Input id="gj-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+        </>
+      ) : (
+        <Field
+          id="gj-file"
+          label={t('GeoJSON file')}
+          hint={t('The data is embedded in the map file (up to 20 MB).')}
+        >
+          <Input
+            id="gj-file"
+            type="file"
+            accept=".json,.geojson,application/geo+json,application/json"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+        </Field>
+      )}
+      <Button type="submit" loading={busy} disabled={mode === 'url' ? !url.trim() : !file}>
+        {t('Add layer')}
+      </Button>
+    </Form>
+  );
+}
+
+type InnerRow = { id: string; type: 'circle' | 'line' | 'fill' };
+
+function VectorTab({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const { busy, error, run } = useAdder(onDone);
+  const [mode, setMode] = useState<'pmtiles' | 'tilejson' | 'xyz'>('pmtiles');
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [rows, setRows] = useState<InnerRow[]>([{ id: '', type: 'fill' }]);
+  const [maxzoom, setMaxzoom] = useState(14);
+
+  const submit = () =>
+    void run(() => {
+      if (mode === 'pmtiles') return pmtilesSource(url, title);
+      if (mode === 'tilejson') return tileJson(url, title);
+      return vectorXyz(
+        url,
+        rows.filter((r) => r.id.trim()).map((r) => ({ ...r, id: r.id.trim() })),
+        { title, maxzoom },
+      );
+    });
+
+  return (
+    <Form error={error} onSubmit={submit}>
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'pmtiles', label: 'PMTiles' },
+          { value: 'tilejson', label: 'TileJSON' },
+          { value: 'xyz', label: t('XYZ template') },
+        ]}
+        label={t('Tile source')}
+      />
+      <Field
+        id="vt-url"
+        label={
+          mode === 'pmtiles'
+            ? t('PMTiles file URL')
+            : mode === 'tilejson'
+              ? t('TileJSON URL')
+              : t('Tile URL template')
+        }
+        hint={
+          mode === 'xyz'
+            ? t('With {z}, {x} and {y}, e.g. https://example.org/tiles/{z}/{x}/{y}.pbf')
+            : mode === 'pmtiles'
+              ? t('Vector or raster PMTiles. The server must allow cross-origin range requests.')
+              : t('A TileJSON document listing the tiles and their vector layers.')
+        }
+      >
+        <Input
+          id="vt-url"
+          required
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://…"
+        />
+      </Field>
+      <Field id="vt-title" label={t('Title (optional)')}>
+        <Input id="vt-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      {mode === 'xyz' && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{t('Source layers to draw')}</legend>
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <Input
+                aria-label={t('Source layer name')}
+                placeholder={t('source-layer name')}
+                value={r.id}
+                className="h-8 min-w-0 flex-1 text-sm"
+                onChange={(e) =>
+                  setRows(rows.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))
+                }
+              />
+              <select
+                aria-label={t('Draw as')}
+                className={selectClass}
+                value={r.type}
+                onChange={(e) =>
+                  setRows(
+                    rows.map((x, j) =>
+                      j === i ? { ...x, type: e.target.value as InnerRow['type'] } : x,
+                    ),
+                  )
+                }
+              >
+                <option value="fill">{t('polygons')}</option>
+                <option value="line">{t('lines')}</option>
+                <option value="circle">{t('points')}</option>
+              </select>
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setRows([...rows, { id: '', type: 'line' }])}
+          >
+            {t('+ Source layer')}
+          </Button>
+          <Field id="vt-maxzoom" label={t('Max zoom of the tiles')}>
+            <Input
+              id="vt-maxzoom"
+              type="number"
+              min={0}
+              max={24}
+              value={maxzoom}
+              onChange={(e) => setMaxzoom(Number(e.target.value))}
+            />
+          </Field>
+        </fieldset>
+      )}
+      <Button type="submit" loading={busy} disabled={!url.trim()}>
+        {t('Add layer')}
+      </Button>
+    </Form>
+  );
+}
+
+function ServiceLayerPicker({
+  layers,
+  selected,
+  onToggle,
+  multiple,
+}: {
+  layers: ServiceLayer[];
+  selected: string[];
+  onToggle: (name: string) => void;
+  multiple: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ul
+      className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2"
+      aria-label={t('Layers of the service')}
+    >
+      {layers.map((l) => (
+        <li key={l.name}>
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type={multiple ? 'checkbox' : 'radio'}
+              name="service-layer"
+              className="mt-1"
+              checked={selected.includes(l.name)}
+              onChange={() => onToggle(l.name)}
+            />
+            <span className="min-w-0">
+              <span className="block truncate">{l.title}</span>
+              {l.title !== l.name && (
+                <span className="block truncate font-mono text-xs text-slate-500">{l.name}</span>
+              )}
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RasterTab({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const { busy, error, setError, run } = useAdder(onDone);
+  const [mode, setMode] = useState<'wms' | 'xyz'>('wms');
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [tileSize, setTileSize] = useState(256);
+  const [caps, setCaps] = useState<{ version: string; layers: ServiceLayer[] } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const discover = async () => {
+    setLoading(true);
+    setError(null);
+    setCaps(null);
+    try {
+      const c = await wmsCapabilities(url);
+      setCaps(c);
+      setPicked(c.layers[0] ? [c.layers[0].name] : []);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submit = () => {
+    if (mode === 'xyz') return void run(() => rasterXyz(url, { title, tileSize }));
+    if (!caps) return void discover();
+    void run(() =>
+      wmsSource(
+        url,
+        caps.version,
+        caps.layers.filter((l) => picked.includes(l.name)),
+        { title },
+      ),
+    );
+  };
+
+  return (
+    <Form error={error} onSubmit={submit}>
+      <Segmented
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
+          setCaps(null);
+        }}
+        options={[
+          { value: 'wms', label: 'WMS' },
+          { value: 'xyz', label: t('XYZ tiles') },
+        ]}
+        label={t('Raster source')}
+      />
+      <Field
+        id="r-url"
+        label={mode === 'wms' ? t('WMS address') : t('Tile URL template')}
+        hint={
+          mode === 'wms'
+            ? t('The service address (GetCapabilities is read from it).')
+            : t('With {z}, {x} and {y} (or {bbox-epsg-3857}).')
+        }
+      >
+        <Input
+          id="r-url"
+          required
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setCaps(null);
+          }}
+          placeholder="https://…"
+        />
+      </Field>
+      {mode === 'xyz' && (
+        <Field id="r-size" label={t('Tile size (px)')}>
+          <select
+            id="r-size"
+            className={selectClass}
+            value={tileSize}
+            onChange={(e) => setTileSize(Number(e.target.value))}
+          >
+            <option value={256}>256</option>
+            <option value={512}>512</option>
+          </select>
+        </Field>
+      )}
+      {caps && (
+        <ServiceLayerPicker
+          layers={caps.layers}
+          selected={picked}
+          multiple
+          onToggle={(n) =>
+            setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n])
+          }
+        />
+      )}
+      {(mode === 'xyz' || caps) && (
+        <Field id="r-title" label={t('Title (optional)')}>
+          <Input id="r-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+      )}
+      <Button
+        type="submit"
+        loading={busy || loading}
+        disabled={!url.trim() || (mode === 'wms' && !!caps && !picked.length)}
+      >
+        {mode === 'wms' && !caps ? t('List layers') : t('Add layer')}
+      </Button>
+    </Form>
+  );
+}
+
+function FeaturesTab({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const { busy, error, setError, run } = useAdder(onDone);
+  const [mode, setMode] = useState<'ogcapi' | 'wfs'>('ogcapi');
+  const [url, setUrl] = useState('');
+  const [layers, setLayers] = useState<(ServiceLayer | OgcCollection)[] | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [limit, setLimit] = useState(DEFAULT_FEATURE_LIMIT);
+  const [loading, setLoading] = useState(false);
+
+  const discover = async () => {
+    setLoading(true);
+    setError(null);
+    setLayers(null);
+    try {
+      const list =
+        mode === 'ogcapi' ? await ogcCollections(url) : (await wfsCapabilities(url)).layers;
+      setLayers(list);
+      setPicked(list[0]?.name ?? null);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const submit = () => {
+    const layer = layers?.find((l) => l.name === picked);
+    if (!layer) return void discover();
+    void run(() =>
+      mode === 'ogcapi'
+        ? ogcSource(url, layer as OgcCollection, limit)
+        : wfsSource(url, layer, limit),
+    );
+  };
+
+  return (
+    <Form error={error} onSubmit={submit}>
+      <Segmented
+        value={mode}
+        onChange={(m) => {
+          setMode(m);
+          setLayers(null);
+        }}
+        options={[
+          { value: 'ogcapi', label: 'OGC API Features' },
+          { value: 'wfs', label: 'WFS' },
+        ]}
+        label={t('Feature service')}
+      />
+      <Field
+        id="f-url"
+        label={t('Service address')}
+        hint={
+          mode === 'ogcapi'
+            ? t('The landing page, /collections, or one collection.')
+            : t('The WFS address (GetCapabilities is read from it). Needs GeoJSON output.')
+        }
+      >
+        <Input
+          id="f-url"
+          required
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            setLayers(null);
+          }}
+          placeholder="https://…"
+        />
+      </Field>
+      {layers && (
+        <>
+          <ServiceLayerPicker
+            layers={layers}
+            selected={picked ? [picked] : []}
+            multiple={false}
+            onToggle={setPicked}
+          />
+          <Field
+            id="f-limit"
+            label={t('Maximum features')}
+            hint={t('Features are loaded once, up to this number.')}
+          >
+            <Input
+              id="f-limit"
+              type="number"
+              min={1}
+              max={100000}
+              value={limit}
+              onChange={(e) => setLimit(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </Field>
+        </>
+      )}
+      <Button type="submit" loading={busy || loading} disabled={!url.trim()}>
+        {layers ? t('Add layer') : t('List layers')}
+      </Button>
+    </Form>
+  );
+}
+
+export function AddLayerDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState('geojson');
+  const done = () => onOpenChange(false);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={t('Add a layer')}
+        description={t('Data is read by your browser: services must allow cross-origin requests.')}
+        className="max-w-xl"
+      >
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="mb-4 flex-wrap">
+            <TabsTrigger value="geojson">GeoJSON</TabsTrigger>
+            <TabsTrigger value="vector">{t('Vector tiles')}</TabsTrigger>
+            <TabsTrigger value="raster">{t('Raster / WMS')}</TabsTrigger>
+            <TabsTrigger value="features">{t('OGC API / WFS')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="geojson">
+            <GeoJsonTab onDone={done} />
+          </TabsContent>
+          <TabsContent value="vector">
+            <VectorTab onDone={done} />
+          </TabsContent>
+          <TabsContent value="raster">
+            <RasterTab onDone={done} />
+          </TabsContent>
+          <TabsContent value="features">
+            <FeaturesTab onDone={done} />
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}

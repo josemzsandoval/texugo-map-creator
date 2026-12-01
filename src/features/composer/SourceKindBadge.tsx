@@ -1,0 +1,35 @@
+import { useTranslation } from 'react-i18next';
+
+import { Badge } from '@/components/ui/Badge';
+import type { SourceKind } from '@/document/meta';
+import { tKey } from '@/i18n';
+
+const LABELS: Record<SourceKind, string> = {
+  'geojson-url': 'GeoJSON',
+  'geojson-file': tKey('GeoJSON file'),
+  'vector-xyz': tKey('Vector tiles'),
+  tilejson: 'TileJSON',
+  pmtiles: 'PMTiles',
+  'raster-xyz': tKey('Raster tiles'),
+  wms: 'WMS',
+  ogcapi: 'OGC API',
+  wfs: 'WFS',
+};
+
+const TONES: Record<SourceKind, 'neutral' | 'green' | 'blue' | 'amber'> = {
+  'geojson-url': 'green',
+  'geojson-file': 'green',
+  'vector-xyz': 'blue',
+  tilejson: 'blue',
+  pmtiles: 'blue',
+  'raster-xyz': 'amber',
+  wms: 'amber',
+  ogcapi: 'green',
+  wfs: 'green',
+};
+
+/** How a source was added (GeoJSON, PMTiles, WMS…). */
+export function SourceKindBadge({ kind }: { kind: SourceKind }) {
+  const { t } = useTranslation();
+  return <Badge tone={TONES[kind] ?? 'neutral'}>{t(LABELS[kind] ?? kind)}</Badge>;
+}

@@ -1,0 +1,84 @@
+{
+  "version": 8,
+  "name": "OGC API Features",
+  "center": [-60, 0],
+  "zoom": 2,
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors",
+      "maxzoom": 19
+    },
+    "src_obs": {
+      "type": "geojson",
+      "data": "https://demo.pygeoapi.io/master/collections/obs/items?f=json&limit=1000"
+    }
+  },
+  "layers": [
+    {
+      "id": "basemap",
+      "type": "raster",
+      "source": "basemap"
+    },
+    {
+      "id": "lyr_f624fa38",
+      "type": "circle",
+      "source": "src_obs",
+      "paint": {
+        "circle-radius": 4,
+        "circle-color": "#289edb",
+        "circle-opacity": 1,
+        "circle-stroke-width": 0.5,
+        "circle-stroke-color": "#ffffff"
+      },
+      "metadata": {
+        "map_creator": {
+          "layer_id": "src_obs",
+          "renderer": {
+            "type": "simple"
+          },
+          "filter": null
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "map_creator": {
+      "schema_version": 1,
+      "title": "OGC API Features",
+      "sources": {
+        "src_obs": {
+          "kind": "ogcapi",
+          "title": "Observations (pygeoapi demo)",
+          "url": "https://demo.pygeoapi.io/master",
+          "params": {
+            "collection": "obs",
+            "limit": 1000
+          }
+        }
+      },
+      "deck": [
+        {
+          "id": "dk_8d630a6b",
+          "type": "ScatterplotLayer",
+          "title": "Values (deck.gl)",
+          "source": "src_obs",
+          "visible": true,
+          "opacity": 1,
+          "props": {
+            "getRadius": ["interpolate", ["linear"], ["get", "value"], 0, 4, 100, 20],
+            "getFillColor": "#2f9e5b88",
+            "getLineColor": "#ffffff",
+            "getLineWidth": 1,
+            "stroked": true,
+            "radiusMinPixels": 1,
+            "radiusMaxPixels": 100
+          }
+        }
+      ],
+      "description": "Observations from the pygeoapi demo server, loaded as GeoJSON."
+    }
+  }
+}

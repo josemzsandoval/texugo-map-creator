@@ -1,0 +1,183 @@
+/* Theme colours (light / dark): tailwind.config.ts maps the palette to these. */
+:root {
+  color-scheme: light;
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+  --surface: 255 255 255;
+  --red-50: 254 242 242;
+  --red-100: 254 226 226;
+  --red-200: 254 202 202;
+  --red-300: 252 165 165;
+  --red-400: 248 113 113;
+  --red-500: 239 68 68;
+  --red-600: 220 38 38;
+  --red-700: 185 28 28;
+  --red-800: 153 27 27;
+  --red-900: 127 29 29;
+  --amber-50: 255 251 235;
+  --amber-100: 254 243 199;
+  --amber-200: 253 230 138;
+  --amber-300: 252 211 77;
+  --amber-400: 251 191 36;
+  --amber-500: 245 158 11;
+  --amber-600: 217 119 6;
+  --amber-700: 180 83 9;
+  --amber-800: 146 64 14;
+  --amber-900: 120 53 15;
+  --sky-50: 240 249 255;
+  --sky-100: 224 242 254;
+  --sky-200: 186 230 253;
+  --sky-300: 125 211 252;
+  --sky-400: 56 189 248;
+  --sky-500: 14 165 233;
+  --sky-600: 2 132 199;
+  --sky-700: 3 105 161;
+  --sky-800: 7 89 133;
+  --sky-900: 12 74 110;
+  --pink-50: 253 242 248;
+  --pink-100: 252 231 243;
+  --pink-200: 251 207 232;
+  --pink-300: 249 168 212;
+  --pink-400: 244 114 182;
+  --pink-500: 236 72 153;
+  --pink-600: 219 39 119;
+  --pink-700: 190 24 93;
+  --pink-800: 157 23 77;
+  --pink-900: 131 24 67;
+  --green-50: 240 253 244;
+  --green-100: 220 252 231;
+  --green-200: 187 247 208;
+  --green-300: 134 239 172;
+  --green-400: 74 222 128;
+  --green-500: 34 197 94;
+  --green-600: 22 163 74;
+  --green-700: 21 128 61;
+  --green-800: 22 101 52;
+  --green-900: 20 83 45;
+  --brand-50: 239 250 243;
+  --brand-100: 216 243 225;
+  --brand-500: 47 158 91;
+  --brand-600: 35 128 74;
+  --brand-700: 29 102 61;
+
+  /* Semantic tokens: what a colour is for. Components use these (bg-accent, text-fg-muted,
+     ring-focus, …) rather than a palette shade, so contrast is fixed in one place. */
+  --fg: 15 23 42; /* body text */
+  --fg-muted: 71 85 105; /* secondary text */
+  --fg-subtle: 100 116 139; /* hints, captions: still 4.5:1 on surface */
+  --line: 226 232 240; /* borders, dividers */
+  --line-strong: 203 213 225; /* input and control borders */
+  --sunken: 248 250 252; /* page background, table headers */
+  --accent: 35 128 74; /* solid brand fills (primary buttons, selected chips) */
+  --accent-hover: 29 102 61;
+  --on-accent: 255 255 255;
+  --danger: 220 38 38; /* destructive buttons */
+  --danger-hover: 185 28 28;
+  --on-danger: 255 255 255;
+  --focus: 47 158 91; /* focus rings */
+}
+
+/* Admin console identity, from the logo: the badger's navy for the sidebar and the globe's
+   blue for its accents. The same in light and dark mode. */
+:root {
+  --admin-nav: 36 48 68; /* logo navy #243044 */
+  --admin-nav-fg: 203 213 225; /* 8.9:1 on the navy */
+  --admin-nav-muted: 169 182 200; /* section headings, 6.5:1 */
+  --admin-marker: 40 158 219; /* logo globe blue #289edb: active item bar (4.4:1) */
+  --admin-accent: 23 120 169; /* globe blue darkened for white text (4.9:1) */
+}
+
+.dark {
+  color-scheme: dark;
+  --slate-50: 2 6 23;
+  --slate-100: 30 41 59;
+  --slate-200: 51 65 85;
+  --slate-300: 71 85 105;
+  --slate-400: 124 138 160;
+  --slate-500: 148 163 184;
+  --slate-600: 167 180 198;
+  --slate-700: 203 213 225;
+  --slate-800: 226 232 240;
+  --slate-900: 241 245 249;
+  --slate-950: 248 250 252;
+  --surface: 15 23 42;
+  --red-50: 49 25 38;
+  --red-100: 77 25 35;
+  --red-200: 117 26 34;
+  --red-300: 220 38 38;
+  --red-400: 239 68 68;
+  --red-500: 239 68 68;
+  --red-600: 239 68 68;
+  --red-700: 248 113 113;
+  --red-800: 252 165 165;
+  --red-900: 254 202 202;
+  --amber-50: 46 32 34;
+  --amber-100: 74 41 29;
+  --amber-200: 114 59 22;
+  --amber-300: 217 119 6;
+  --amber-400: 245 158 11;
+  --amber-500: 245 158 11;
+  --amber-600: 245 158 11;
+  --amber-700: 251 191 36;
+  --amber-800: 252 211 77;
+  --amber-900: 253 230 138;
+  --sky-50: 14 38 62;
+  --sky-100: 11 53 83;
+  --sky-200: 8 72 113;
+  --sky-300: 2 132 199;
+  --sky-400: 14 165 233;
+  --sky-500: 14 165 233;
+  --sky-600: 14 165 233;
+  --sky-700: 56 189 248;
+  --sky-800: 125 211 252;
+  --sky-900: 186 230 253;
+  --pink-50: 50 23 50;
+  --pink-100: 79 23 58;
+  --pink-200: 120 24 73;
+  --pink-300: 219 39 119;
+  --pink-400: 236 72 153;
+  --pink-500: 236 72 153;
+  --pink-600: 236 72 153;
+  --pink-700: 244 114 182;
+  --pink-800: 249 168 212;
+  --pink-900: 251 207 232;
+  --green-50: 16 41 43;
+  --green-100: 18 58 46;
+  --green-200: 19 86 53;
+  --green-300: 22 163 74;
+  --green-400: 34 197 94;
+  --green-500: 34 197 94;
+  --green-600: 34 197 94;
+  --green-700: 74 222 128;
+  --green-800: 134 239 172;
+  --green-900: 187 247 208;
+  --brand-50: 19 47 48;
+  --brand-100: 22 62 52;
+  --brand-500: 63 191 115;
+  --brand-600: 47 158 91;
+  --brand-700: 76 194 127;
+
+  --fg: 241 245 249;
+  --fg-muted: 167 180 198;
+  --fg-subtle: 148 163 184;
+  --line: 51 65 85;
+  --line-strong: 71 85 105;
+  --sunken: 2 6 23;
+  /* Solid fills stay dark enough for white text (4.5:1), unlike the lighter dark palette. */
+  --accent: 35 128 74;
+  --accent-hover: 29 102 61;
+  --on-accent: 255 255 255;
+  --danger: 220 38 38;
+  --danger-hover: 185 28 28;
+  --on-danger: 255 255 255;
+  --focus: 63 191 115;
+}

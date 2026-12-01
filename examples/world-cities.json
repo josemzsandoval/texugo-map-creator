@@ -1,0 +1,401 @@
+{
+  "version": 8,
+  "name": "World cities",
+  "center": [10, 25],
+  "zoom": 1.6,
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors",
+      "maxzoom": 19
+    },
+    "src_cities": {
+      "type": "geojson",
+      "data": {
+        "type": "FeatureCollection",
+        "features": [
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-9.139, 38.722]
+            },
+            "properties": {
+              "name": "Lisboa",
+              "population": 545000,
+              "continent": "Europe",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-3.704, 40.417]
+            },
+            "properties": {
+              "name": "Madrid",
+              "population": 3300000,
+              "continent": "Europe",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [2.352, 48.857]
+            },
+            "properties": {
+              "name": "Paris",
+              "population": 2100000,
+              "continent": "Europe",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-0.128, 51.507]
+            },
+            "properties": {
+              "name": "London",
+              "population": 8900000,
+              "continent": "Europe",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [13.405, 52.52]
+            },
+            "properties": {
+              "name": "Berlin",
+              "population": 3600000,
+              "continent": "Europe",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [12.496, 41.903]
+            },
+            "properties": {
+              "name": "Roma",
+              "population": 2800000,
+              "continent": "Europe",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-74.006, 40.713]
+            },
+            "properties": {
+              "name": "New York",
+              "population": 8300000,
+              "continent": "America",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-99.133, 19.433]
+            },
+            "properties": {
+              "name": "México",
+              "population": 9200000,
+              "continent": "America",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-74.072, 4.711]
+            },
+            "properties": {
+              "name": "Bogotá",
+              "population": 7400000,
+              "continent": "America",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-77.043, -12.046]
+            },
+            "properties": {
+              "name": "Lima",
+              "population": 9700000,
+              "continent": "America",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-46.633, -23.55]
+            },
+            "properties": {
+              "name": "São Paulo",
+              "population": 12300000,
+              "continent": "America",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [-58.382, -34.604]
+            },
+            "properties": {
+              "name": "Buenos Aires",
+              "population": 3000000,
+              "continent": "America",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [31.236, 30.044]
+            },
+            "properties": {
+              "name": "Cairo",
+              "population": 9500000,
+              "continent": "Africa",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [3.379, 6.524]
+            },
+            "properties": {
+              "name": "Lagos",
+              "population": 15000000,
+              "continent": "Africa",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [36.822, -1.292]
+            },
+            "properties": {
+              "name": "Nairobi",
+              "population": 4400000,
+              "continent": "Africa",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [139.692, 35.69]
+            },
+            "properties": {
+              "name": "Tokyo",
+              "population": 14000000,
+              "continent": "Asia",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [77.209, 28.614]
+            },
+            "properties": {
+              "name": "Delhi",
+              "population": 16800000,
+              "continent": "Asia",
+              "to": [-9.139, 38.722]
+            }
+          },
+          {
+            "type": "Feature",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [151.209, -33.868]
+            },
+            "properties": {
+              "name": "Sydney",
+              "population": 5300000,
+              "continent": "Oceania",
+              "to": [-9.139, 38.722]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "basemap",
+      "type": "raster",
+      "source": "basemap"
+    },
+    {
+      "id": "lyr_29614b15",
+      "type": "circle",
+      "source": "src_cities",
+      "paint": {
+        "circle-radius": [
+          "case",
+          ["==", ["get", "population"], null],
+          4,
+          [
+            "step",
+            ["to-number", ["get", "population"]],
+            4,
+            3150000,
+            7.3,
+            8600000,
+            10.7,
+            9950000,
+            14
+          ]
+        ],
+        "circle-color": [
+          "case",
+          ["==", ["get", "population"], null],
+          "#bdbdbd",
+          [
+            "step",
+            ["to-number", ["get", "population"]],
+            "#ffffb2",
+            3150000,
+            "#fecc5c",
+            8600000,
+            "#fd8d3c",
+            9950000,
+            "#e31a1c"
+          ]
+        ],
+        "circle-opacity": 1,
+        "circle-stroke-width": 0.5,
+        "circle-stroke-color": "#ffffff"
+      },
+      "metadata": {
+        "map_creator": {
+          "layer_id": "src_cities",
+          "renderer": {
+            "type": "graduated",
+            "field": "population",
+            "method": "quantile",
+            "classes": 4,
+            "breaks": [3150000, 8600000, 9950000],
+            "min": 545000,
+            "max": 16800000,
+            "ramp": "YlOrRd",
+            "colors": ["#ffffb2", "#fecc5c", "#fd8d3c", "#e31a1c"],
+            "mode": "classed",
+            "size": {
+              "from": 4,
+              "to": 14
+            }
+          },
+          "filter": null,
+          "label": {
+            "size": 12,
+            "color": "#1f2937",
+            "halo": "#ffffff",
+            "opacity": 1,
+            "halo_opacity": 1,
+            "halo_width": 1.2,
+            "field": "name"
+          }
+        }
+      }
+    },
+    {
+      "source": "src_cities",
+      "layout": {
+        "text-field": ["to-string", ["coalesce", ["get", "name"], ""]],
+        "text-font": ["Open Sans Semibold"],
+        "text-size": 12,
+        "text-max-width": 10,
+        "text-anchor": "top",
+        "text-offset": [0, 0.6]
+      },
+      "id": "lyr_29614b15__label",
+      "type": "symbol",
+      "paint": {
+        "text-color": "#1f2937",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 1.2
+      },
+      "metadata": {
+        "map_creator": {
+          "derived": true
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "map_creator": {
+      "schema_version": 1,
+      "title": "World cities",
+      "sources": {
+        "src_cities": {
+          "kind": "geojson-file",
+          "title": "Cities",
+          "extent": [-100, -35, 152, 53]
+        }
+      },
+      "deck": [
+        {
+          "id": "dk_12389c66",
+          "type": "TextLayer",
+          "title": "Continents (deck.gl)",
+          "source": "src_cities",
+          "visible": true,
+          "opacity": 1,
+          "props": {
+            "getText": ["get", "continent"],
+            "getSize": 11,
+            "getColor": "#289edb",
+            "getAngle": 0,
+            "getTextAnchor": "middle",
+            "getAlignmentBaseline": "top",
+            "fontFamily": "Helvetica, Arial, sans-serif",
+            "fontWeight": "bold",
+            "outlineWidth": 2,
+            "outlineColor": "#ffffff",
+            "background": false,
+            "getBackgroundColor": "#ffffff",
+            "billboard": true
+          },
+          "minzoom": 2
+        }
+      ],
+      "description": "Inline GeoJSON points: graduated circles by population, MapLibre labels and a deck.gl Text layer."
+    }
+  },
+  "glyphs": "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf"
+}

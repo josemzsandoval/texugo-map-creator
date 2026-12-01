@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "map-creator-v1.schema.json",
+  "title": "Map Creator document (v1)",
+  "description": "A MapLibre style (version 8, https://maplibre.org/maplibre-style-spec/) whose metadata.map_creator holds the map creator's settings: title, how each source was added, deck.gl layers, and per-layer symbology. This schema checks the outline of the style and the map creator's metadata in detail; the MapLibre parts (paint, layout, expressions) are checked by the style spec's own validator.",
+  "type": "object",
+  "required": ["version", "sources", "layers"],
+  "properties": {
+    "version": { "const": 8 },
+    "name": { "type": "string" },
+    "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "zoom": { "type": "number" },
+    "bearing": { "type": "number" },
+    "pitch": { "type": "number" },
+    "glyphs": { "type": "string" },
+    "sprite": {},
+    "projection": { "type": "object" },
+    "sources": {
+      "type": "object",
+      "description": "MapLibre sources. GeoJSON data is a URL or inline; vector/raster tiles by `tiles`, a TileJSON `url`, or `pmtiles://<url>`.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "enum": ["vector", "raster", "raster-dem", "geojson", "image", "video"]
+          }
+        }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/styleLayer" }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "map_creator": { "$ref": "#/$defs/mapMeta" }
+      }
+    }
+  },
+  "$defs": {
+    "extent": {
+      "description": "Lon/lat [west, south, east, north].",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "styleLayer": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": {
+          "enum": [
+            "background",
+            "fill",
+            "line",
+            "symbol",
+            "circle",
+            "heatmap",
+            "fill-extrusion",
+            "raster",
+            "hillshade",
+            "color-relief"
+          ]
+        },
+        "source": { "type": "string" },
+        "source-layer": { "type": "string" },
+        "minzoom": { "type": "number", "minimum": 0, "maximum": 24 },
+        "maxzoom": { "type": "number", "minimum": 0, "maximum": 24 },
+        "filter": {},
+        "layout": { "type": "object" },
+        "paint": { "type": "object" },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "map_creator": {
+              "oneOf": [{ "$ref": "#/$defs/layerMeta" }, { "$ref": "#/$defs/derivedMeta" }]
+            }
+          }
+        }
+      }
+    },
+    "derivedMeta": {
+      "description": "A layer the map creator derives on export (<id>__label, <id>__outline, <id>__icon). Removed and rebuilt on import.",
+      "type": "object",
+      "required": ["derived"],
+      "properties": { "derived": { "const": true } }
+    },
+    "layerMeta": {
+      "description": "A layer the composer edits. Its paint/filter are the source of truth for drawing; these settings let the editors show them again.",
+      "type": "object",
+      "required": ["layer_id"],
+      "properties": {
+        "layer_id": { "type": "string", "description": "The id of the layer's source." },
+        "renderer": {
+          "type": ["object", "null"],
+          "description": "simple, graduated or categorized (see the symbology file format).",
+          "required": ["type"],
+          "properties": { "type": { "enum": ["simple", "graduated", "categorized"] } }
+        },
+        "filter": {
+          "type": ["object", "null"],
+          "description": "The filter builder's rules: {mode, ast (CQL2-JSON), cql2_text}. The MapLibre filter is in the layer's `filter`.",
+          "properties": {
+            "mode": { "enum": ["builder", "text"] },
+            "ast": {},
+            "cql2_text": { "type": "string" }
+          }
+        },
+        "label": {
+          "type": ["object", "null"],
+          "description": "Labels, exported as the <id>__label symbol layer.",
+          "required": ["field", "size", "color", "halo"],
+          "properties": {
+            "field": { "type": "string" },
+            "size": { "type": "number" },
+            "color": { "type": "string" },
+            "halo": { "type": "string" },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "halo_opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "halo_width": { "type": "number", "minimum": 0 },
+            "min_zoom": { "type": ["number", "null"] },
+            "max_zoom": { "type": ["number", "null"] },
+            "placement": { "enum": ["point", "line", "line-center"] },
+            "anchor": {
+              "enum": [
+                "auto",
+                "center",
+                "left",
+                "right",
+                "top",
+                "bottom",
+                "top-left",
+                "top-right",
+                "bottom-left",
+                "bottom-right"
+              ]
+            }
+          }
+        },
+        "stroke": {
+          "type": ["object", "null"],
+          "description": "Polygon outline, exported as the <id>__outline line layer.",
+          "properties": {
+            "color": {},
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "width": { "type": "number", "minimum": 0 }
+          }
+        },
+        "marker": {
+          "type": ["object", "null"],
+          "description": "Points drawn as an image (exported as the <id>__icon symbol layer; image ids are 'marker:<url>').",
+          "required": ["url", "size"],
+          "properties": {
+            "url": { "type": "string" },
+            "size": { "type": "number", "minimum": 1 },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "rotate": { "type": "number" },
+            "allow_overlap": { "type": "boolean" }
+          }
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Whole-layer opacity, folded into the opacity paint as [\"*\", value, opacity] on export."
+        },
+        "source_layer": { "type": "string", "description": "Vector tiles: the inner layer drawn." },
+        "geometry": {
+          "enum": ["point", "line", "polygon"],
+          "description": "Mixed GeoJSON: the geometry kind this layer draws (part of its filter)."
+        }
+      }
+    },
+    "sourceInfo": {
+      "type": "object",
+      "required": ["kind", "title"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "geojson-url",
+            "geojson-file",
+            "vector-xyz",
+            "tilejson",
+            "pmtiles",
+            "raster-xyz",
+            "wms",
+            "ogcapi",
+            "wfs"
+          ]
+        },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "params": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "extent": { "$ref": "#/$defs/extent" },
+        "inner_layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string" },
+              "fields": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "deckLayer": {
+      "type": "object",
+      "required": ["id", "type", "props"],
+      "anyOf": [{ "required": ["source"] }, { "required": ["data"] }],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": {
+          "enum": [
+            "GeoJsonLayer",
+            "ScatterplotLayer",
+            "TextLayer",
+            "IconLayer",
+            "PathLayer",
+            "ArcLayer",
+            "HeatmapLayer",
+            "HexagonLayer",
+            "GridLayer"
+          ]
+        },
+        "title": { "type": "string" },
+        "source": { "type": "string", "description": "A GeoJSON source of the style." },
+        "data": { "type": "string", "description": "A GeoJSON URL of its own." },
+        "beforeId": {
+          "type": "string",
+          "description": "Draw below this style layer (interleaved with MapLibre); missing = on top."
+        },
+        "visible": { "type": "boolean" },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "minzoom": { "type": "number", "minimum": 0, "maximum": 24 },
+        "maxzoom": { "type": "number", "minimum": 0, "maximum": 24 },
+        "filter": { "description": "A MapLibre filter expression on the features." },
+        "props": {
+          "type": "object",
+          "description": "deck.gl props. Values are constants (colours as '#rrggbb[aa]' or [r,g,b,a]) or MapLibre expressions evaluated per feature (e.g. [\"get\", \"population\"]). Positions and paths default to the feature geometry (\"geometry\"). IconLayer takes `iconUrl` (a URL or an expression).",
+          "additionalProperties": true
+        }
+      }
+    },
+    "mapMeta": {
+      "type": "object",
+      "required": ["schema_version"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "sources": {
+          "type": "object",
+          "description": "How each source was added, by source id.",
+          "additionalProperties": { "$ref": "#/$defs/sourceInfo" }
+        },
+        "deck": {
+          "type": "array",
+          "description": "deck.gl layers, bottom to top.",
+          "items": { "$ref": "#/$defs/deckLayer" }
+        }
+      }
+    }
+  }
+}
