@@ -11,6 +11,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/Input';
+import { ResizablePanel } from '@/components/ui/ResizablePanel';
 import { Switch } from '@/components/ui/Switch';
 import { inferFields, useLayerFields, type LayerField } from '@/data/fields';
 import { accessorError, isExpression, toRGBA } from '@/deck/accessors';
@@ -321,9 +322,9 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
   );
 
   return (
-    <aside
+    <ResizablePanel
       aria-label={t('deck.gl layer {{title}}', { title: spec.title ?? spec.id })}
-      className="absolute inset-0 z-20 flex w-full shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-surface md:static md:z-auto md:w-80"
+      className="border-l border-slate-200 bg-surface"
     >
       <div className="flex items-start gap-2 border-b border-slate-100 px-4 py-3">
         <div className="min-w-0 flex-1 space-y-1">
@@ -503,6 +504,6 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
           </p>
         </Section>
       </div>
-    </aside>
+    </ResizablePanel>
   );
 }

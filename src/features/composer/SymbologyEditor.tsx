@@ -14,13 +14,7 @@ import type { VectorStyleLayer as DataStyleLayer } from '@/map/types';
 import { LegendPreview } from '@/symbology/LegendPreview';
 import { markerOf, markerSrc } from '@/symbology/markers';
 import { polygonStroke, withPolygonStroke } from '@/symbology/stroke';
-import {
-  DEFAULT_CATEGORIZED_RAMP,
-  DEFAULT_GRADUATED_RAMP,
-  getRamp,
-  rampColors,
-  RAMPS,
-} from '@/symbology/ramps';
+import { DEFAULT_CATEGORIZED_RAMP, DEFAULT_GRADUATED_RAMP, rampColors } from '@/symbology/ramps';
 import {
   applyRenderer,
   constantColor,
@@ -40,6 +34,7 @@ import { fetchCategories, fetchStats } from './api';
 import { useComposer } from './composerSlice';
 import { MarkerUrlField, PointSymbolSection } from './MarkerControls';
 import { defaultColor } from './palette';
+import { RampSelect } from './RampSelect';
 
 const METHODS: { value: Exclude<ClassMethod, 'manual'>; label: string }[] = [
   { value: 'quantile', label: tKey('Quantile') },
@@ -181,41 +176,6 @@ export function TransparencyInput({
   );
 }
 
-export function RampSelect({
-  value,
-  kinds,
-  onChange,
-  label,
-}: {
-  value: string;
-  kinds: string[];
-  onChange: (v: string) => void;
-  label: string;
-}) {
-  const ramp = getRamp(value);
-  return (
-    <>
-      <select
-        className={selectClass}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-      >
-        {RAMPS.filter((r) => kinds.includes(r.kind)).map((r) => (
-          <option key={r.name} value={r.name}>
-            {r.name} ({r.kind})
-          </option>
-        ))}
-      </select>
-      <span
-        aria-hidden="true"
-        className="h-4 w-16 shrink-0 rounded-sm ring-1 ring-black/10"
-        style={{ background: `linear-gradient(90deg, ${ramp.colors.join(', ')})` }}
-      />
-    </>
-  );
-}
-
 /**
  * The right panel for the selected layer's style: renderer (simple /
  * graduated / categorized), size, stroke, opacity, and a live legend.
@@ -302,7 +262,7 @@ export function SymbologyEditor({
 
   const categorize = (field: string, ramp: string) =>
     run(async () => {
-      const values = (await fetchCategories(layerId, field, 50, sourceLayer)).filter(
+      const values = (await fetchCategories(layerId, field, 100, sourceLayer)).filter(
         (v) => v.value !== null,
       );
       const colors = rampColors(ramp, values.length);
@@ -848,7 +808,7 @@ function CategorizedControls({
         </Button>
       </div>
       <p className="text-xs text-slate-500">
-        {t('The 50 most common values get their own colour.')}
+        {t('The 100 most common values get their own colour.')}
       </p>
     </div>
   );
