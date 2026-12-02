@@ -7,7 +7,7 @@ import type { DataStyleLayer, VectorStyleLayer } from './types';
 const DATA_TYPES = new Set(['circle', 'line', 'fill', 'raster']);
 const VECTOR_TYPES = new Set(['circle', 'line', 'fill']);
 
-/** A style layer the composer manages (it carries `metadata.map_creator.layer_id`). */
+/** A style layer the composer manages (it carries `metadata.texugo_map_creator.layer_id`). */
 export function isDataLayer(l: LayerSpecification): l is DataStyleLayer {
   const meta = (l as { metadata?: Record<string, { layer_id?: unknown } | undefined> }).metadata;
   return DATA_TYPES.has(l.type) && typeof meta?.[META_KEY]?.layer_id === 'string';
@@ -22,7 +22,7 @@ export function dataLayers(style: StyleSpecification): DataStyleLayer[] {
 }
 
 export function layerIds(style: StyleSpecification): string[] {
-  return [...new Set(dataLayers(style).map((l) => l.metadata.map_creator.layer_id))];
+  return [...new Set(dataLayers(style).map((l) => l.metadata.texugo_map_creator.layer_id))];
 }
 
 /** A legend swatch colour: the constant paint colour, or null if data-driven. */

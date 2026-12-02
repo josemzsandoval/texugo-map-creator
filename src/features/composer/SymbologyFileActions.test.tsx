@@ -85,7 +85,7 @@ describe('SymbologyFileActions', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Apply style' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(current().metadata.map_creator.renderer).toMatchObject({ type: 'categorized' });
+    expect(current().metadata.texugo_map_creator.renderer).toMatchObject({ type: 'categorized' });
     expect(useToastStore.getState().toasts[0]).toMatchObject({ tone: 'success' });
 
     useComposer.temporal.getState().undo();
@@ -107,7 +107,7 @@ describe('SymbologyFileActions', () => {
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Apply style' }));
 
-    expect(current().metadata.map_creator.renderer).toMatchObject({
+    expect(current().metadata.texugo_map_creator.renderer).toMatchObject({
       categories: [{ value: 'maple', color: '#00ff00' }],
     });
   });
@@ -150,7 +150,7 @@ describe('SymbologyFileActions', () => {
   });
 
   it('shows why an invalid file is refused', async () => {
-    await importFile({ format: 'map-creator/symbology', version: 1, source: {} });
+    await importFile({ format: 'texugo-map-creator/symbology', version: 1, source: {} });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent("This file can't be imported.");
     expect(alert).toHaveTextContent('source.geometry');
@@ -173,7 +173,7 @@ describe('SymbologyFileActions', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('trees.symbology.json');
-    expect(editor().value).toContain('"format": "map-creator/symbology"');
+    expect(editor().value).toContain('"format": "texugo-map-creator/symbology"');
     expect(within(dialog).getByTestId('preview-before')).toBeInTheDocument();
 
     edit((j) => {

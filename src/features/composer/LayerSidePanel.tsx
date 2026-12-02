@@ -58,7 +58,7 @@ export function LayerSidePanel({
   const select = useComposer((s) => s.select);
   const update = useComposer((s) => s.updateLayer);
   const addDeck = useComposer((s) => s.addDeckLayer);
-  const meta = styleLayer.metadata.map_creator;
+  const meta = styleLayer.metadata.texugo_map_creator;
   const sourceId = meta.layer_id;
   const title = info?.title ?? sourceId;
   const raster = styleLayer.type === 'raster';

@@ -30,8 +30,8 @@ export interface FieldInfo {
   type: FieldType | string;
 }
 
-/** Stored in `metadata.map_creator.filter`. */
-export interface MapCreatorFilter {
+/** Stored in `metadata.texugo_map_creator.filter`. */
+export interface TexugoMapCreatorFilter {
   mode: 'builder' | 'text';
   ast: FilterNode | null;
   cql2_text: string;

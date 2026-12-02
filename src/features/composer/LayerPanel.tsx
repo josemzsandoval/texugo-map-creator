@@ -1,4 +1,13 @@
-import { CaretDown, CaretRight, DotsSixVertical, Eye, EyeSlash, X } from '@phosphor-icons/react';
+import {
+  CaretDown,
+  CaretRight,
+  DotsSixVertical,
+  Eye,
+  EyeSlash,
+  TextT,
+  Warning,
+  X,
+} from '@phosphor-icons/react';
 import {
   closestCenter,
   DndContext,
@@ -18,6 +27,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import {
@@ -27,19 +37,33 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
-import { dataLayers, swatchColor } from '@/map/styleDoc';
+import { deckLegend } from '@/deck/legend';
+import { LAYER_TYPES } from '@/deck/layerTypes';
+import type { DeckLayerSpec } from '@/deck/types';
+import { AddDeckDialog } from '@/features/deck-editor/AddDeckDialog';
+import { addTextLayerFrom, canLabel } from '@/features/deck-editor/textLayer';
+import { dataLayers, isDataLayer, swatchColor } from '@/map/styleDoc';
 import type { DataStyleLayer, VectorStyleLayer } from '@/map/types';
 import { mapMetaOf, type SourceInfo } from '@/document/meta';
 import { layerExtent } from '@/map/extent';
 import { ZoomToLayerButton } from '@/map/ZoomToLayerButton';
+import { LegendPreview } from '@/symbology/LegendPreview';
 import { markerOf, markerSrc } from '@/symbology/markers';
 import { SourceKindBadge } from './SourceKindBadge';
+import { DeckLegendBody, RowLegend } from './RowLegend';
 import { inZoomRange, zoomRangeOf, zoomRangeText } from '@/map/zoomRange';
 
 import { useComposer } from './composerSlice';
 import { defaultColor } from './palette';
 import { getOpacity, isVisible } from './styleModel';
-import { entryId, GROUP_PREFIX, kindLabel, panelEntries, reorderedIds } from './tilesetGroups';
+import {
+  DECK_PREFIX,
+  entryId,
+  GROUP_PREFIX,
+  kindLabel,
+  reorderedStack,
+  stackEntries,
+} from './tilesetGroups';
 
 function Swatch({ sl }: { sl: DataStyleLayer }) {
   if (sl.type === 'raster') {
@@ -156,7 +180,7 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         {!member && onZoomTo && layerExtent(info?.extent ?? null) && (
           <ZoomToLayerButton
             title={title}
-            onClick={() => onZoomTo(sl.metadata.map_creator.layer_id)}
+            onClick={() => onZoomTo(sl.metadata.texugo_map_creator.layer_id)}
           />
         )}
         <button
@@ -197,6 +221,13 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
           />
           <span className="w-9 text-right tabular-nums">{opacity}%</span>
         </label>
+      )}
+      {sl.type !== 'raster' && (
+        <div className="mt-1 flex flex-wrap pl-[3.25rem]">
+          <RowLegend title={title}>
+            <LegendPreview styleLayer={sl as VectorStyleLayer} />
+          </RowLegend>
+        </div>
       )}
     </li>
   );
@@ -367,7 +398,7 @@ function TilesetGroup({
                 key={m.id}
                 sl={m}
                 position={i + 1}
-                title={`${m.metadata.map_creator.source_layer ?? ''} · ${kindLabel(m.type)}`}
+                title={`${m.metadata.texugo_map_creator.source_layer ?? ''} · ${kindLabel(m.type)}`}
                 info={info}
                 selected={selectedId === m.id}
                 member
@@ -380,22 +411,145 @@ function TilesetGroup({
   );
 }
 
-/** The map's data layers, top first: drag to reorder, eye, opacity, remove. */
+/** A deck.gl layer in the stack: drag, eye, select, remove. */
+function DeckRow({
+  spec,
+  position,
+  selected,
+  error,
+}: {
+  spec: DeckLayerSpec;
+  position: number;
+  selected: boolean;
+  error: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: DECK_PREFIX + spec.id,
+  });
+  const select = useComposer((s) => s.selectDeck);
+  const update = useComposer((s) => s.updateDeckLayer);
+  const remove = useComposer((s) => s.removeDeckLayer);
+  const visible = spec.visible !== false;
+  const typeLabel = LAYER_TYPES[spec.type]?.label ?? spec.type;
+  const title = spec.title || typeLabel;
+  const legend = deckLegend(spec, {
+    other: t('All other values'),
+    empty: t('(empty)'),
+    from: t('From'),
+    to: t('To'),
+  });
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        'rounded-md border bg-surface p-2 text-sm',
+        selected ? 'border-brand-500 ring-1 ring-brand-500' : 'border-slate-200',
+        isDragging && 'relative z-10 shadow-md',
+      )}
+      data-deck-layer={spec.id}
+    >
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          className="cursor-grab touch-none rounded p-1 text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          aria-label={t('Reorder {{name}} (position {{position}})', { name: title, position })}
+          {...attributes}
+          {...listeners}
+        >
+          <DotsSixVertical aria-hidden className="h-4 w-4" weight="bold" />
+        </button>
+        <button
+          type="button"
+          className={cn(
+            'rounded p-1 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+            visible ? 'text-slate-700' : 'text-slate-500',
+          )}
+          aria-pressed={visible}
+          aria-label={visible ? t('Hide {{title}}', { title }) : t('Show {{title}}', { title })}
+          onClick={() => update(spec.id, (x) => ({ ...x, visible: !visible }))}
+        >
+          <EyeIcon open={visible} />
+        </button>
+        <button
+          type="button"
+          className="min-w-0 flex-1 truncate text-left font-medium text-slate-900 hover:underline"
+          onClick={() => select(spec.id)}
+          title={title}
+          data-testid="layer-title"
+        >
+          {title}
+        </button>
+        {error && (
+          <Warning aria-label={error} className="h-4 w-4 shrink-0 text-red-600">
+            <title>{error}</title>
+          </Warning>
+        )}
+        {canLabel(spec) && (
+          <button
+            type="button"
+            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            aria-label={t('Add a text layer from {{title}}', { title })}
+            title={t('Add a text layer from {{title}}', { title })}
+            onClick={() => void addTextLayerFrom(spec)}
+          >
+            <TextT aria-hidden className="h-4 w-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          aria-label={t('Remove {{title}}', { title })}
+          onClick={() => remove(spec.id)}
+        >
+          <X aria-hidden className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[3.25rem]">
+        <Badge tone="blue">deck.gl</Badge>
+        <span className="text-xs text-slate-500">{typeLabel}</span>
+      </div>
+      {legend && (
+        <div className="mt-1 flex flex-wrap pl-[3.25rem]">
+          <RowLegend title={title}>
+            <DeckLegendBody view={legend} />
+          </RowLegend>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The whole layer stack, top first: MapLibre layers, PMTiles groups and deck.gl
+ * layers. Drag any of them to restack the map; eye, opacity, remove.
+ */
 export function LayerPanel({
   onAdd,
   onZoomTo,
+  deckErrors = {},
 }: {
   onAdd: () => void;
   /** Fit the map to a source's extent. */
   onZoomTo?: (sourceId: string) => void;
+  /** deck.gl build errors by deck layer id. */
+  deckErrors?: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const style = useComposer((s) => s.style);
-  const selectedId = useComposer((s) => (s.selection?.kind === 'layer' ? s.selection.id : null));
+  const selection = useComposer((s) => s.selection);
+  const selectedId = selection?.kind === 'layer' ? selection.id : null;
+  const selectedDeck = selection?.kind === 'deck' ? selection.id : null;
   const sources = useMemo(() => mapMetaOf(style).sources ?? {}, [style]);
-  const reorder = useComposer((s) => s.reorderLayers);
-  const topFirst = useMemo(() => [...dataLayers(style)].reverse(), [style]);
-  const entries = useMemo(() => panelEntries(topFirst), [topFirst]);
+  const reorder = useComposer((s) => s.reorderStack);
+  const [addingDeck, setAddingDeck] = useState(false);
+  const entries = useMemo(() => {
+    const topFirst = [...dataLayers(style)].reverse();
+    const others = new Set(style.layers.filter((l) => !isDataLayer(l)).map((l) => l.id));
+    return stackEntries(topFirst, mapMetaOf(style).deck ?? [], others);
+  }, [style]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -403,8 +557,8 @@ export function LayerPanel({
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
-    const ids = reorderedIds(entries, String(e.active.id), String(e.over.id));
-    if (ids) reorder([...ids].reverse());
+    const next = reorderedStack(entries, String(e.active.id), String(e.over.id));
+    if (next) reorder([...next.dataIds].reverse(), next.deck);
   };
 
   return (
@@ -413,11 +567,16 @@ export function LayerPanel({
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
           {t('Layers')}
         </h2>
-        <Button size="sm" onClick={onAdd}>
-          {t('Add layer')}
-        </Button>
+        <div className="flex gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => setAddingDeck(true)}>
+            {t('Add deck.gl')}
+          </Button>
+          <Button size="sm" onClick={onAdd}>
+            {t('Add layer')}
+          </Button>
+        </div>
       </div>
-      {topFirst.length === 0 ? (
+      {entries.length === 0 ? (
         <p className="rounded-md border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
           {t("No layers yet. Use 'Add layer' to put data on the map.")}
         </p>
@@ -426,6 +585,17 @@ export function LayerPanel({
           <SortableContext items={entries.map(entryId)} strategy={verticalListSortingStrategy}>
             <ul className="space-y-2" aria-label={t('Layers, top first')}>
               {entries.map((entry, i) => {
+                if (entry.kind === 'deck') {
+                  return (
+                    <DeckRow
+                      key={entryId(entry)}
+                      spec={entry.spec}
+                      position={i + 1}
+                      selected={selectedDeck === entry.spec.id}
+                      error={deckErrors[entry.spec.id]}
+                    />
+                  );
+                }
                 if (entry.kind === 'group') {
                   const gid = entry.layerId;
                   return (
@@ -442,7 +612,7 @@ export function LayerPanel({
                   );
                 }
                 const sl = entry.sl;
-                const lid = sl.metadata.map_creator.layer_id;
+                const lid = sl.metadata.texugo_map_creator.layer_id;
                 return (
                   <LayerRow
                     key={sl.id}
@@ -450,7 +620,7 @@ export function LayerPanel({
                     position={i + 1}
                     title={
                       (sources[lid]?.title ?? lid) +
-                      (sl.metadata.map_creator.geometry ? ` · ${kindLabel(sl.type)}` : '')
+                      (sl.metadata.texugo_map_creator.geometry ? ` · ${kindLabel(sl.type)}` : '')
                     }
                     info={sources[lid]}
                     selected={selectedId === sl.id}
@@ -462,6 +632,7 @@ export function LayerPanel({
           </SortableContext>
         </DndContext>
       )}
+      <AddDeckDialog open={addingDeck} onOpenChange={setAddingDeck} />
     </section>
   );
 }

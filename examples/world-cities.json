@@ -302,7 +302,7 @@
         "circle-stroke-color": "#ffffff"
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_cities",
           "renderer": {
             "type": "graduated",
@@ -351,14 +351,14 @@
         "text-halo-width": 1.2
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "derived": true
         }
       }
     }
   ],
   "metadata": {
-    "map_creator": {
+    "texugo_map_creator": {
       "schema_version": 1,
       "title": "World cities",
       "sources": {

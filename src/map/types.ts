@@ -4,11 +4,11 @@ import type { LayerSpecification } from 'maplibre-gl';
 export type GeoFeature = Feature<Geometry, Record<string, unknown>>;
 export type GeoCollection = FeatureCollection<Geometry, Record<string, unknown>>;
 
-/** `metadata.map_creator` on a style layer. */
-export interface MapCreatorLayerMeta {
+/** `metadata.texugo_map_creator` on a style layer. */
+export interface TexugoMapCreatorLayerMeta {
   layer_id: string;
   renderer?: { type: string; field?: string; [k: string]: unknown } | null;
-  /** See src/cql/ast.ts MapCreatorFilter: `{mode: 'builder'|'text', ast, cql2_text}`. */
+  /** See src/cql/ast.ts TexugoMapCreatorFilter: `{mode: 'builder'|'text', ast, cql2_text}`. */
   filter?: { mode?: string; cql2_text?: string; ast?: unknown; [k: string]: unknown } | null;
   needs_review?: boolean;
   /** Optional labels, drawn by a derived `<id>__label` symbol layer. */
@@ -140,13 +140,13 @@ export type LabelAnchor =
 export type DataLayerType = 'circle' | 'line' | 'fill' | 'raster';
 
 /**
- * A style layer the composer manages: it carries `metadata.map_creator` whose
- * `layer_id` is the id of the source (and of `metadata.map_creator.sources[id]`).
+ * A style layer the composer manages: it carries `metadata.texugo_map_creator` whose
+ * `layer_id` is the id of the source (and of `metadata.texugo_map_creator.sources[id]`).
  */
 export type DataStyleLayer = Extract<LayerSpecification, { type: DataLayerType }> & {
   source: string;
   'source-layer'?: string;
-  metadata: { map_creator: MapCreatorLayerMeta };
+  metadata: { texugo_map_creator: TexugoMapCreatorLayerMeta };
 };
 
 /** A vector data layer (points, lines or polygons). */

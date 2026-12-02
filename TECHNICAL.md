@@ -29,7 +29,7 @@ store (zustand + zundo)          the working document: a MapLibre style whose
   - Accessors that use `["zoom"]` are rebuilt on `zoomend`.
 - **Undo.** Only `style` is in the zundo history. The title, description, source
   details and deck layers are all inside the style's metadata, so they undo too.
-- **Draft.** The store writes the document to localStorage (`map-creator.draft`),
+- **Draft.** The store writes the document to localStorage (`texugo-map-creator.draft`),
   500 ms after the last change. A new tab opens the draft.
 
 ## Sources
@@ -46,7 +46,7 @@ Every source describes itself in the style, so another viewer needs nothing more
 | XYZ                | `vector` / `raster`, `tiles`                                                       |
 | WMS                | `raster`, `tiles: [GetMap … BBOX={bbox-epsg-3857}]`                                |
 
-How each source was added is kept in `metadata.map_creator.sources[id]`. The editors
+How each source was added is kept in `metadata.texugo_map_creator.sources[id]`. The editors
 use it to pick their panels.
 
 Fields, class breaks, categories and filter counts come from `data/features.ts`:

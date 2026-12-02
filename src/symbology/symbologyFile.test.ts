@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { FieldInfo, MapCreatorFilter } from '@/cql/ast';
+import type { FieldInfo, TexugoMapCreatorFilter } from '@/cql/ast';
 import { applyFilter } from '@/cql/layerFilter';
 import { defaultStyleLayer } from '@/test/layers';
 import type { VectorStyleLayer as DataStyleLayer } from '@/map/types';
@@ -59,7 +59,7 @@ const CAT: CategorizedRenderer = {
   other_color: '#cccccc',
 };
 
-const FILTER: MapCreatorFilter = {
+const FILTER: TexugoMapCreatorFilter = {
   mode: 'builder',
   ast: { op: '>', args: [{ property: 'dbh' }, 20] },
   cql2_text: '"dbh" > 20',
@@ -101,23 +101,23 @@ describe('symbology files', () => {
     const out = roundTrip(src, base('b', 'Point'));
     const b = out.layer;
     expect(b.id).toBe('lyr_b');
-    expect(b.metadata.map_creator.layer_id).toBe('b');
+    expect(b.metadata.texugo_map_creator.layer_id).toBe('b');
     expect(b.paint).toEqual(src.paint);
-    expect(b.metadata.map_creator.renderer).toEqual(GRAD);
-    expect(b.metadata.map_creator.label).toEqual(src.metadata.map_creator.label);
-    expect(b.metadata.map_creator.filter).toEqual(FILTER);
+    expect(b.metadata.texugo_map_creator.renderer).toEqual(GRAD);
+    expect(b.metadata.texugo_map_creator.label).toEqual(src.metadata.texugo_map_creator.label);
+    expect(b.metadata.texugo_map_creator.filter).toEqual(FILTER);
     expect(b.filter).toEqual(src.filter);
     expect(b.filter).toBeTruthy();
     expect([b.minzoom, b.maxzoom]).toEqual([10, 18]);
     expect(out.missingFields).toEqual([]);
-    expect(b.metadata.map_creator.needs_review).toBeUndefined();
+    expect(b.metadata.texugo_map_creator.needs_review).toBeUndefined();
   });
 
   it('round-trips a categorized line style', () => {
     const src = applyRenderer(withPaint(base('a', 'LineString'), { 'line-width': 5 }), CAT);
     const { layer } = roundTrip(src, base('b', 'LineString'));
     expect(layer.paint).toEqual(src.paint);
-    expect(layer.metadata.map_creator.renderer).toEqual(CAT);
+    expect(layer.metadata.texugo_map_creator.renderer).toEqual(CAT);
   });
 
   it('round-trips a simple polygon style with its stroke, and clears the target filter', () => {
@@ -126,12 +126,12 @@ describe('symbology files', () => {
     const target = applyFilter(base('b', 'Polygon'), FILTER, FIELDS);
     const { layer } = roundTrip(src, target);
     expect(layer.paint).toEqual(src.paint);
-    expect(layer.metadata.map_creator.stroke).toEqual({
+    expect(layer.metadata.texugo_map_creator.stroke).toEqual({
       color: '#003300',
       width: 2.5,
       opacity: 0.8,
     });
-    expect(layer.metadata.map_creator.filter).toBeNull();
+    expect(layer.metadata.texugo_map_creator.filter).toBeNull();
     expect(layer.filter).toBeUndefined();
   });
 
@@ -160,7 +160,7 @@ describe('symbology files', () => {
     ]);
     const { layer } = roundTrip(src, base('b', 'Point'));
     expect(markerOf(layer)).toEqual(marker);
-    expect(layer.metadata.map_creator.renderer).toMatchObject({
+    expect(layer.metadata.texugo_map_creator.renderer).toMatchObject({
       categories: [{ image: 'https://img.example.org/oak.png' }],
     });
 
@@ -198,7 +198,7 @@ describe('symbology files', () => {
     if (!out.ok) throw new Error('apply');
     expect(out.missingFields).toEqual(['dbh']);
     expect(out.filterSkipped).toBe(true);
-    expect(out.layer.metadata.map_creator.needs_review).toBe(true);
+    expect(out.layer.metadata.texugo_map_creator.needs_review).toBe(true);
     expect(out.layer.filter).toBeUndefined();
   });
 

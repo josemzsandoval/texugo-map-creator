@@ -19,6 +19,9 @@ import { fetchGeoJson, geoJsonOf } from '@/data/features';
 import type { GeoCollection, GeoFeature } from '@/map/types';
 
 import { AccessorError, compileAccessor, isExpression } from './accessors';
+import { withCategories } from './categories';
+import { labelFits, labelPoint, POLYGON_PLACEMENTS, type PolygonPlacement } from './labelPoint';
+import { textWidth } from './textMeasure';
 import { LAYER_TYPES, propKind } from './layerTypes';
 import type { DeckLayerSpec, DeckLayerType } from './types';
 
@@ -123,7 +126,7 @@ export function deckProps(
   const updateTriggers: Record<string, string> = {};
   let zoomDependent = false;
   for (const [key, value] of Object.entries(values)) {
-    if (key === 'iconUrl') continue;
+    if (key === 'iconUrl' || key === 'polygonPlacement' || key === 'fitInside') continue;
     const kind = propKind(spec.type, key) ?? (isExpression(value) ? 'any' : null);
     if (!kind) {
       props[key] = value;
@@ -137,8 +140,11 @@ export function deckProps(
     }
     props[key] = compiled.value;
     if (compiled.zoomDependent) zoomDependent = true;
-    if (compiled.dataDriven)
-      updateTriggers[key] = JSON.stringify(value) + (compiled.zoomDependent ? `@${zoom}` : '');
+    // Every accessor gets a trigger, constants too: deck.gl treats a function → constant
+    // change as "equal" (it skips comparing when the old value is a function) and only
+    // checks triggers that are present, so without one a layer going back from
+    // per-feature values (ƒ, categories) to one colour keeps drawing the old values.
+    updateTriggers[key] = JSON.stringify(value) + (compiled.zoomDependent ? `@${zoom}` : '');
   }
   if (spec.type === 'IconLayer') {
     const url = compileAccessor(values.iconUrl ?? '', 'string', zoom);
@@ -150,6 +156,47 @@ export function deckProps(
       mask: false,
     });
     updateTriggers.getIcon = JSON.stringify(values.iconUrl ?? '');
+  }
+  if (spec.type === 'TextLayer' && values.getPosition === 'geometry') {
+    // Polygon labels go where `polygonPlacement` says (inside by default).
+    const placement = POLYGON_PLACEMENTS.includes(values.polygonPlacement as PolygonPlacement)
+      ? (values.polygonPlacement as PolygonPlacement)
+      : 'inside';
+    props.getPosition = (f: GeoFeature) => labelPoint(f.geometry, placement) ?? [0, 0];
+    updateTriggers.getPosition = `geometry@${placement}`;
+    if (values.fitInside === true) {
+      // Only labels that fit inside their polygon at this zoom: the others get no text.
+      const text = props.getText as string | ((f: GeoFeature) => string);
+      const size = props.getSize as number | ((f: GeoFeature) => number);
+      const anchor = props.getTextAnchor;
+      const baseline = props.getAlignmentBaseline;
+      const at = <T>(v: unknown, f: GeoFeature, d: T): T =>
+        (typeof v === 'function' ? v(f) : (v ?? d)) as T;
+      const family = String(values.fontFamily ?? '');
+      const weight = String(values.fontWeight ?? 'normal');
+      // Outline and a little air around the glyphs.
+      const pad = 2 * Math.max(0, Number(values.outlineWidth) || 0) + 2;
+      props.getText = (f: GeoFeature) => {
+        const t = at(text, f, '');
+        if (!t) return t;
+        const px = Number(at(size, f, 14)) || 14;
+        const fits = labelFits(
+          f.geometry,
+          placement,
+          {
+            width: textWidth(t, px, family || undefined, weight) + pad,
+            height: px * 1.2 + pad,
+            anchor: at(anchor, f, 'middle'),
+            baseline: at(baseline, f, 'center'),
+          },
+          zoom,
+        );
+        return fits ? t : '';
+      };
+      // Whether a label fits changes with the zoom.
+      updateTriggers.getText = `${updateTriggers.getText ?? ''}@fit${zoom}`;
+      zoomDependent = true;
+    }
   }
   if (spec.type === 'TextLayer' && Number(values.outlineWidth) > 0) {
     // Outlines need signed-distance-field glyphs.
@@ -169,7 +216,9 @@ export function buildDeckLayers(
   const errors: Record<string, string> = {};
   let zoomDependent = false;
   const layerIds = new Set(style.layers.map((l) => l.id));
-  for (const spec of specs) {
+  for (const stored of specs) {
+    // Categorized symbology: drawn through the colour props and the filter.
+    const spec = withCategories(stored);
     if (spec.minzoom !== undefined || spec.maxzoom !== undefined) zoomDependent = true;
     const Cls = CLASSES[spec.type];
     if (!Cls) {

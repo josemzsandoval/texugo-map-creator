@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "map-creator-v1.schema.json",
-  "title": "Map Creator document (v1)",
-  "description": "A MapLibre style (version 8, https://maplibre.org/maplibre-style-spec/) whose metadata.map_creator holds the map creator's settings: title, how each source was added, deck.gl layers, and per-layer symbology. This schema checks the outline of the style and the map creator's metadata in detail; the MapLibre parts (paint, layout, expressions) are checked by the style spec's own validator.",
+  "$id": "texugo-map-creator-v1.schema.json",
+  "title": "Texugo Map Creator document (v1)",
+  "description": "A MapLibre style (version 8, https://maplibre.org/maplibre-style-spec/) whose metadata.texugo_map_creator holds Texugo Map Creator's settings: title, how each source was added, deck.gl layers, and per-layer symbology. This schema checks the outline of the style and Texugo Map Creator's metadata in detail; the MapLibre parts (paint, layout, expressions) are checked by the style spec's own validator.",
   "type": "object",
   "required": ["version", "sources", "layers"],
   "properties": {
@@ -35,7 +35,7 @@
     "metadata": {
       "type": "object",
       "properties": {
-        "map_creator": { "$ref": "#/$defs/mapMeta" }
+        "texugo_map_creator": { "$ref": "#/$defs/mapMeta" }
       }
     }
   },
@@ -76,7 +76,7 @@
         "metadata": {
           "type": "object",
           "properties": {
-            "map_creator": {
+            "texugo_map_creator": {
               "oneOf": [{ "$ref": "#/$defs/layerMeta" }, { "$ref": "#/$defs/derivedMeta" }]
             }
           }
@@ -84,7 +84,7 @@
       }
     },
     "derivedMeta": {
-      "description": "A layer the map creator derives on export (<id>__label, <id>__outline, <id>__icon). Removed and rebuilt on import.",
+      "description": "A layer Texugo Map Creator derives on export (<id>__label, <id>__outline, <id>__icon). Removed and rebuilt on import.",
       "type": "object",
       "required": ["derived"],
       "properties": { "derived": { "const": true } }
@@ -247,6 +247,47 @@
           "type": "object",
           "description": "deck.gl props. Values are constants (colours as '#rrggbb[aa]' or [r,g,b,a]) or MapLibre expressions evaluated per feature (e.g. [\"get\", \"population\"]). Positions and paths default to the feature geometry (\"geometry\"). IconLayer takes `iconUrl` (a URL or an expression).",
           "additionalProperties": true
+        },
+        "style": {
+          "type": "object",
+          "description": "Categorized symbology (like QGIS): one colour per value of `field`. When drawn it sets the layer's main colour props (GeoJsonLayer fill, and line colour for line features; ScatterplotLayer fill; PathLayer colour; ArcLayer source and target colours) and hides unticked categories.",
+          "required": ["type", "field", "ramp", "categories", "other"],
+          "properties": {
+            "type": { "const": "categorized" },
+            "field": {
+              "type": "string",
+              "description": "The column whose values pick the colour."
+            },
+            "ramp": {
+              "type": "string",
+              "description": "The colour ramp the categories were coloured from."
+            },
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["value", "color"],
+                "properties": {
+                  "value": {
+                    "type": ["string", "number", "boolean"],
+                    "description": "Matched as text; missing or null values match \"\"."
+                  },
+                  "color": { "type": "string" },
+                  "label": { "type": "string", "description": "Legend text (default: the value)." },
+                  "visible": {
+                    "type": "boolean",
+                    "description": "false: features with this value are not drawn."
+                  }
+                }
+              }
+            },
+            "other": {
+              "type": "object",
+              "description": "All other values.",
+              "required": ["color", "visible"],
+              "properties": { "color": { "type": "string" }, "visible": { "type": "boolean" } }
+            }
+          }
         }
       }
     },

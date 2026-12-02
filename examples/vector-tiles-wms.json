@@ -28,7 +28,7 @@
         "fill-opacity": 0.4
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_countries",
           "source_layer": "countries",
           "renderer": {
@@ -57,7 +57,7 @@
         "line-opacity": 0.8
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "derived": true
         }
       }
@@ -70,14 +70,14 @@
         "raster-opacity": 1
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_wms"
         }
       }
     }
   ],
   "metadata": {
-    "map_creator": {
+    "texugo_map_creator": {
       "schema_version": 1,
       "title": "Vector tiles and WMS",
       "sources": {

@@ -13,7 +13,7 @@ const layer = (type: 'circle' | 'line' | 'fill', paint: Record<string, unknown>)
     type,
     source: 'lyr_a',
     paint,
-    metadata: { map_creator: { layer_id: 'a' } },
+    metadata: { texugo_map_creator: { layer_id: 'a' } },
   }) as unknown as DataStyleLayer;
 
 describe('withAlpha', () => {
@@ -38,7 +38,7 @@ describe('polygon stroke', () => {
   it('withPolygonStroke stores colour, transparency and width, and drops fill-outline-color', () => {
     const sl = layer('fill', { 'fill-color': '#00ff00', 'fill-outline-color': '#123456' });
     const next = withPolygonStroke(sl, { width: 3, opacity: 0.5 });
-    expect(next.metadata.map_creator.stroke).toEqual({
+    expect(next.metadata.texugo_map_creator.stroke).toEqual({
       color: '#123456',
       opacity: 0.5,
       width: 3,
@@ -50,7 +50,7 @@ describe('polygon stroke', () => {
       width: 3,
     });
     // The original is not changed.
-    expect(sl.metadata.map_creator.stroke).toBeUndefined();
+    expect(sl.metadata.texugo_map_creator.stroke).toBeUndefined();
   });
 
   it('legend swatches show the fill transparency and the stroke', () => {

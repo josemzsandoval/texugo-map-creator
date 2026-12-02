@@ -73,7 +73,7 @@ export function MapCanvas({
     const popup = new maplibregl.Popup({
       closeButton: false,
       maxWidth: '22rem',
-      className: 'map-creator-popup',
+      className: 'texugo-map-creator-popup',
       offset: 10,
     }).setDOMContent(popupNode.current);
     popup.on('close', () => setHit(null));
@@ -132,10 +132,10 @@ export function MapCanvas({
         popup.remove();
         return;
       }
-      const info = meta.sources?.[sl.metadata.map_creator.layer_id];
+      const info = meta.sources?.[sl.metadata.texugo_map_creator.layer_id];
       setHit({
         title: info?.title ?? sl.id,
-        subtitle: sl.metadata.map_creator.source_layer ?? null,
+        subtitle: sl.metadata.texugo_map_creator.source_layer ?? null,
         properties: { ...(f.properties as Record<string, unknown>) },
         lngLat: [e.lngLat.lng, e.lngLat.lat],
       });

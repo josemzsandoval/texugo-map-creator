@@ -5,7 +5,7 @@
 @tailwind utilities;
 
 /* Identify popup (map/IdentifyPopup.tsx): the React content fills the card edge to edge. */
-.map-creator-popup .maplibregl-popup-content {
+.texugo-map-creator-popup .maplibregl-popup-content {
   padding: 0;
   overflow: hidden;
   border-radius: 0.5rem;

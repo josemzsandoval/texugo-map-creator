@@ -6282,7 +6282,7 @@
         "circle-stroke-color": "#ffffff"
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_samples",
           "renderer": {
             "type": "simple"
@@ -6306,7 +6306,7 @@
         "circle-stroke-color": "#ffffff"
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_cities",
           "renderer": {
             "type": "simple"
@@ -6317,7 +6317,7 @@
     }
   ],
   "metadata": {
-    "map_creator": {
+    "texugo_map_creator": {
       "schema_version": 1,
       "title": "deck.gl overlays",
       "sources": {

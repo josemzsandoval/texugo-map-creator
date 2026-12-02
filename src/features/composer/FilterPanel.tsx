@@ -409,8 +409,8 @@ export function FilterPanel({
   const { t } = useTranslation();
   const update = useComposer((s) => s.updateLayer);
   const sl = styleLayer;
-  const layerId = sl.metadata.map_creator.layer_id;
-  const sourceLayer = sl.metadata.map_creator.source_layer ?? null;
+  const layerId = sl.metadata.texugo_map_creator.layer_id;
+  const sourceLayer = sl.metadata.texugo_map_creator.source_layer ?? null;
   const saved = filterOf(sl);
   const info: FieldInfo[] = useMemo(
     () => fields.map((f) => ({ name: f.name, type: f.type })),

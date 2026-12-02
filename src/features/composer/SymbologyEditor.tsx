@@ -181,7 +181,7 @@ export function TransparencyInput({
   );
 }
 
-function RampSelect({
+export function RampSelect({
   value,
   kinds,
   onChange,
@@ -240,9 +240,9 @@ export function SymbologyEditor({
   const { t } = useTranslation();
   const update = useComposer((s) => s.updateLayer);
   const sl = styleLayer;
-  const layerId = sl.metadata.map_creator.layer_id;
+  const layerId = sl.metadata.texugo_map_creator.layer_id;
   // PMTiles: the inner layer whose sampled values classify this style layer.
-  const sourceLayer = sl.metadata.map_creator.source_layer ?? null;
+  const sourceLayer = sl.metadata.texugo_map_creator.source_layer ?? null;
   const renderer = rendererOf(sl);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

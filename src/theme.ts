@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 
-const KEY = 'map-creator.theme';
+const KEY = 'texugo-map-creator.theme';
 const listeners = new Set<() => void>();
 
 function saved(): Theme | null {

@@ -3,17 +3,21 @@
  * opacity and zoom range, and every prop of its type. Accessor props can be a
  * constant or a MapLibre expression (ƒ), evaluated per feature.
  */
-import { X } from '@phosphor-icons/react';
+import { TextT, X } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
-import { useLayerFields, type LayerField } from '@/data/fields';
+import { inferFields, useLayerFields, type LayerField } from '@/data/fields';
 import { accessorError, isExpression, toRGBA } from '@/deck/accessors';
 import { LAYER_TYPES, type PropDef } from '@/deck/layerTypes';
+import { CATEGORY_TARGETS, canCategorize } from '@/deck/categories';
+import { labelField } from '@/deck/defaults';
+import { columnOf, columnText, constantFor, seedExpression, textColumns } from '@/deck/seeds';
 import type { DeckLayerSpec } from '@/deck/types';
 import { mapMetaOf } from '@/document/meta';
 import { useComposer } from '@/features/composer/composerSlice';
@@ -26,9 +30,15 @@ import {
   TransparencyInput,
 } from '@/features/composer/SymbologyEditor';
 import { dataLayers } from '@/map/styleDoc';
+import type { GeoFeature } from '@/map/types';
 import { MAX_ZOOM, MIN_ZOOM } from '@/map/zoomRange';
 
+import { CategoriesSection } from './CategoriesSection';
+import { addTextLayerFrom, canLabel } from './textLayer';
+import { useDeckFeatures } from './useDeckFeatures';
 import { useGeoJsonSources } from './useGeoJsonSources';
+
+const NO_FEATURES: GeoFeature[] = [];
 
 const hex2 = (n: number) =>
   Math.round(Math.min(255, Math.max(0, n)))
@@ -101,28 +111,13 @@ function JsonInput({
   );
 }
 
-function seedExpression(def: PropDef, fields: LayerField[]): unknown {
-  const num = fields.find((f) => f.type === 'number')?.name;
-  const any = fields[0]?.name ?? 'name';
-  switch (def.kind) {
-    case 'color':
-      return num
-        ? ['interpolate', ['linear'], ['get', num], 0, '#ffffcc', 100, '#253494']
-        : ['match', ['get', any], 'a', '#2f9e5b', '#289edb'];
-    case 'number':
-      return num ? ['get', num] : 1;
-    case 'position':
-      return ['get', 'position'];
-    default:
-      return ['to-string', ['get', any]];
-  }
-}
-
 function PropControl({
   def,
   value,
   fallback,
   fields,
+  features,
+  title,
   onChange,
 }: {
   def: PropDef;
@@ -130,11 +125,20 @@ function PropControl({
   /** The type's default (restored when leaving expression mode). */
   fallback: unknown;
   fields: LayerField[];
+  /** The layer's features: seeds and constants come from its real values. */
+  features: GeoFeature[];
+  /** The layer title: the last-resort constant text. */
+  title: string;
   onChange: (v: unknown) => void;
 }) {
   const { t } = useTranslation();
   const label = t(def.label);
-  const expr = isExpression(value);
+  // Column-list props (the TextLayer text): a column picker unless the user opened
+  // the expression (ƒ) or the value is more than "show this column".
+  const [editExpr, setEditExpr] = useState(false);
+  const column = def.columnList ? columnOf(value) : null;
+  const pickColumn = !!def.columnList && !editExpr && column !== null;
+  const expr = def.columnList ? !pickColumn : isExpression(value);
   const geometry =
     (def.kind === 'position' || def.kind === 'path') &&
     (value === undefined || value === 'geometry');
@@ -143,14 +147,23 @@ function PropControl({
   const toggle = canExpr && (
     <button
       type="button"
-      title={expr ? t('Use a constant') : t('Use an expression (per feature)')}
+      title={
+        expr
+          ? def.columnList
+            ? t('Pick a column')
+            : t('Use a constant')
+          : t('Use an expression (per feature)')
+      }
       aria-pressed={expr}
       aria-label={t('Expression for {{label}}', { label })}
       onClick={() => {
-        if (expr) {
-          const plain = isExpression(fallback) ? undefined : fallback;
-          onChange(def.kind === 'position' || def.kind === 'path' ? 'geometry' : plain);
-        } else onChange(seedExpression(def, fields));
+        if (def.columnList) {
+          if (expr) {
+            setEditExpr(false);
+            onChange(columnText(column ?? labelField(textColumns(fields)) ?? 'name'));
+          } else setEditExpr(true);
+        } else if (expr) onChange(constantFor(def, value, fallback, features, title));
+        else onChange(seedExpression(def, fields, features));
       }}
       className={cn(
         'h-7 w-7 shrink-0 rounded font-serif text-sm italic',
@@ -164,7 +177,30 @@ function PropControl({
   );
 
   let control;
-  if (expr) {
+  if (pickColumn) {
+    const columns = textColumns(fields).map((f) => f.name);
+    // The current column stays listed even if the data lacks it (or is loading).
+    const missing = column !== null && !columns.includes(column);
+    control = (
+      <select
+        className={cn(selectClass, 'min-w-0 flex-1')}
+        aria-label={label}
+        value={column ?? ''}
+        onChange={(e) => onChange(columnText(e.target.value))}
+      >
+        {missing && (
+          <option value={column}>
+            {fields.length ? t('{{column}} (not in the data)', { column }) : column}
+          </option>
+        )}
+        {columns.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+    );
+  } else if (expr) {
     control = (
       <JsonInput
         key={JSON.stringify(value)}
@@ -195,16 +231,22 @@ function PropControl({
       <Switch checked={value === true} aria-label={label} onCheckedChange={(v) => onChange(v)} />
     );
   } else if (def.options) {
+    const current = String(value ?? '');
+    // A value from an imported file that is not in the list stays selectable.
+    const options =
+      current && !def.options.includes(current) ? [...def.options, current] : def.options;
+    const isFont = def.key === 'fontFamily';
     control = (
       <select
-        className={selectClass}
+        className={cn(selectClass, 'min-w-0 flex-1')}
         aria-label={label}
-        value={String(value ?? '')}
+        value={current}
         onChange={(e) => onChange(e.target.value)}
+        style={isFont ? { fontFamily: current } : undefined}
       >
-        {def.options.map((o) => (
-          <option key={o} value={o}>
-            {o}
+        {options.map((o) => (
+          <option key={o} value={o} style={isFont ? { fontFamily: o } : undefined}>
+            {def.optionLabels?.[o] ? t(def.optionLabels[o]) : o}
           </option>
         ))}
       </select>
@@ -250,7 +292,13 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
   const update = useComposer((s) => s.updateDeckLayer);
   const select = useComposer((s) => s.selectDeck);
   const sources = useGeoJsonSources();
-  const fields = useLayerFields(spec.source ?? null);
+  const sourceFields = useLayerFields(spec.source ?? null);
+  const features = useDeckFeatures(spec).data ?? NO_FEATURES;
+  // GeoJSON URL layers have no source to read fields from: infer them from the data.
+  const fieldList = useMemo(
+    () => (sourceFields.data?.length ? sourceFields.data : inferFields(features)),
+    [sourceFields.data, features],
+  );
   const def = LAYER_TYPES[spec.type];
   const [more, setMore] = useState(false);
   const values = { ...def.defaults, ...spec.props };
@@ -263,6 +311,14 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
   const infos = mapMetaOf(style).sources ?? {};
   const layers = useMemo(() => [...dataLayers(style)].reverse(), [style]);
   const shown = def.props.filter((p) => more || !p.advanced);
+  // Colour props the categories set (a GeoJsonLayer's line colour still outlines polygons).
+  const byCategories = new Set(
+    spec.style
+      ? (CATEGORY_TARGETS[spec.type] ?? []).filter(
+          (k) => !(spec.type === 'GeoJsonLayer' && k === 'getLineColor'),
+        )
+      : [],
+  );
 
   return (
     <aside
@@ -335,11 +391,22 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
               onApply={(v) => set({ filter: v })}
             />
           </Row>
-          {fields.data && fields.data.length > 0 && (
+          {fieldList.length > 0 && (
             <p className="text-xs text-slate-500">
               {t('Fields')}:{' '}
-              <span className="font-mono">{fields.data.map((f) => f.name).join(', ')}</span>
+              <span className="font-mono">{fieldList.map((f) => f.name).join(', ')}</span>
             </p>
+          )}
+          {canLabel(spec) && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void addTextLayerFrom(spec)}
+              data-testid="deck-add-text-layer"
+            >
+              <TextT aria-hidden className="h-4 w-4" />
+              {t('Add a text layer from this layer')}
+            </Button>
           )}
         </Section>
         <Section title={t('Display')}>
@@ -354,9 +421,9 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
               {layers.map((l) => (
                 <option key={l.id} value={l.id}>
                   {t('Below {{title}}', {
-                    title: `${infos[l.metadata.map_creator.layer_id]?.title ?? l.id}${
-                      l.metadata.map_creator.source_layer
-                        ? ` · ${l.metadata.map_creator.source_layer}`
+                    title: `${infos[l.metadata.texugo_map_creator.layer_id]?.title ?? l.id}${
+                      l.metadata.texugo_map_creator.source_layer
+                        ? ` · ${l.metadata.texugo_map_creator.source_layer}`
                         : ''
                     }`,
                   })}
@@ -392,17 +459,34 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
             />
           </Row>
         </Section>
+        {canCategorize(spec.type) && (
+          <CategoriesSection
+            spec={spec}
+            columns={textColumns(fieldList)}
+            features={features}
+            onChange={(style) => set({ style })}
+          />
+        )}
         <Section title={def.label}>
-          {shown.map((p) => (
-            <PropControl
-              key={p.key}
-              def={p}
-              value={values[p.key]}
-              fallback={def.defaults[p.key]}
-              fields={fields.data ?? []}
-              onChange={(v) => setProp(p.key, v)}
-            />
-          ))}
+          {shown.map((p) =>
+            byCategories.has(p.key) ? (
+              <div key={p.key} className="flex items-center gap-2 text-sm">
+                <span className="w-24 shrink-0 text-slate-600">{t(p.label)}</span>
+                <span className="flex-1 text-xs text-slate-500">{t('From the categories')}</span>
+              </div>
+            ) : (
+              <PropControl
+                key={p.key}
+                def={p}
+                value={values[p.key]}
+                fallback={def.defaults[p.key]}
+                fields={fieldList}
+                features={features}
+                title={spec.title ?? ''}
+                onChange={(v) => setProp(p.key, v)}
+              />
+            ),
+          )}
           {def.props.some((p) => p.advanced) && (
             <button
               type="button"

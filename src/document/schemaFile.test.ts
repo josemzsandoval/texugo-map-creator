@@ -11,7 +11,7 @@ import { validateDocument } from './validate';
 
 const root = resolve(__dirname, '../..');
 const schema = JSON.parse(
-  readFileSync(resolve(root, 'public/schemas/map-creator-v1.schema.json'), 'utf8'),
+  readFileSync(resolve(root, 'public/schemas/texugo-map-creator-v1.schema.json'), 'utf8'),
 );
 
 describe('published JSON Schema', () => {

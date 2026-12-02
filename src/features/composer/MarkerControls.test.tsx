@@ -113,8 +113,8 @@ describe('importing a style with images', () => {
       src = {
         ...src,
         metadata: {
-          map_creator: {
-            ...src.metadata.map_creator,
+          texugo_map_creator: {
+            ...src.metadata.texugo_map_creator,
             renderer: {
               type: 'categorized',
               field: 'species',
