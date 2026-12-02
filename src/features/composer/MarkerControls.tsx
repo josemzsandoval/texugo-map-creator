@@ -3,26 +3,34 @@ import { useTranslation } from 'react-i18next';
 
 import i18n from '@/i18n';
 import { Button } from '@/components/ui/Button';
-import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/Input';
+import { pillItem } from '@/components/ui/focus';
+import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Spinner } from '@/components/ui/Spinner';
 import { Switch } from '@/components/ui/Switch';
 import type { VectorStyleLayer as DataStyleLayer, PointMarker } from '@/map/types';
+import { fontGisName, iconLabel, isFontGisUrl } from '@/symbology/fontGis';
+import { TintedIcon } from '@/symbology/LegendPreview';
 import {
+  DEFAULT_HALO,
   DEFAULT_MARKER_SIZE,
+  isTinted,
   MARKER_FORMATS,
   markerOf,
   markerSrc,
   publicImageUrl,
   MAX_MARKER_SIZE,
   MIN_MARKER_SIZE,
+  previewColor,
+  withCompatibleCategoryImages,
   withMarker,
 } from '@/symbology/markers';
 import { rendererOf } from '@/symbology/renderers';
 
 import { checkMarker, type MarkerStatus } from './api';
 import { useComposer } from './composerSlice';
-import { NumberInput, Row, TransparencyInput } from './SymbologyEditor';
+import { IconPicker } from './IconPicker';
+import { ColorInput, NumberInput, Row, TransparencyInput } from './SymbologyEditor';
 
 type Check =
   | { state: 'idle' }
@@ -148,13 +156,23 @@ export function MarkerUrlField({
   );
 }
 
-/** The symbol of a point layer: a circle, or an image from a public URL. */
+type SymbolKind = 'circle' | 'icon' | 'image';
+
+/** An 8 px SDF holds about 3 px of halo around a 24 px icon (MAX_HALO_PER_PX). */
+const MAX_HALO_WIDTH = 4;
+
+/** The symbol of a point layer: a circle, an icon from the library or an image URL. */
 export function PointSymbolSection({ styleLayer }: { styleLayer: DataStyleLayer }) {
   const { t } = useTranslation();
   const update = useComposer((s) => s.updateLayer);
   const marker = markerOf(styleLayer);
-  const [wantImage, setWantImage] = useState(!!marker);
-  const image = !!marker || wantImage;
+  const current: SymbolKind = !marker ? 'circle' : isTinted(marker) ? 'icon' : 'image';
+  const [wanted, setWanted] = useState<SymbolKind>(current);
+  const [picking, setPicking] = useState(false);
+  // Circle follows the layer; icon/image can be chosen before the marker exists.
+  const kind: SymbolKind = wanted === 'circle' ? current : wanted;
+  // A marker of the other kind isn't shown in this mode (it's about to be replaced).
+  const shown = marker && current === kind ? marker : null;
   const r = rendererOf(styleLayer);
   const sizeByClass = r.type === 'graduated' && !!r.size;
 
@@ -163,53 +181,74 @@ export function PointSymbolSection({ styleLayer }: { styleLayer: DataStyleLayer 
       const m = markerOf(l);
       return m ? withMarker(l, { ...m, ...p }) : l;
     });
+  const setUrl = (url: string) =>
+    update(styleLayer.id, (l) => {
+      const m = markerOf(l);
+      const next = withMarker(l, { ...(m ?? { size: DEFAULT_MARKER_SIZE }), url });
+      return withCompatibleCategoryImages(next, isFontGisUrl(url));
+    });
+  const halo = shown?.halo === undefined ? DEFAULT_HALO : shown.halo;
+  const labels: Record<SymbolKind, string> = {
+    circle: t('Circle'),
+    icon: t('Icon'),
+    image: t('Image URL'),
+  };
+  const color = previewColor(styleLayer);
 
   return (
     <div className="space-y-2">
-      <div
-        role="radiogroup"
-        aria-label={t('Point symbol')}
-        className="grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1"
-      >
-        {(['circle', 'image'] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            role="radio"
-            aria-checked={image === (kind === 'image')}
-            onClick={() => {
-              if (kind === 'circle') {
-                setWantImage(false);
-                if (marker) update(styleLayer.id, (l) => withMarker(l, null));
-              } else {
-                setWantImage(true);
-              }
-            }}
-            className={cn(
-              'rounded px-2 py-1 text-sm',
-              image === (kind === 'image')
-                ? 'bg-surface font-medium shadow-sm'
-                : 'text-slate-600 hover:text-slate-900',
-            )}
-          >
-            {kind === 'circle' ? t('Circle') : t('Image')}
-          </button>
-        ))}
-      </div>
-      {image && (
+      <RadioGroup
+        label={t('Point symbol')}
+        value={kind}
+        options={(['circle', 'icon', 'image'] as const).map((k) => ({
+          value: k,
+          label: labels[k],
+        }))}
+        onChange={(k, source) => {
+          setWanted(k);
+          if (k === 'circle' && marker) update(styleLayer.id, (l) => withMarker(l, null));
+          // Arrow keys only move the choice; a click (or Space/Enter) opens the library.
+          if (k === 'icon' && !isTinted(marker) && source === 'pointer') setPicking(true);
+        }}
+        className="grid grid-cols-3 gap-1 rounded-md bg-slate-100 p-1"
+        itemClassName={pillItem}
+      />
+      {kind === 'icon' && (
+        <div className="flex items-center gap-2" data-testid="icon-controls">
+          {shown && (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-slate-200">
+              <TintedIcon
+                src={markerSrc(shown.url)}
+                color={color}
+                size={24}
+                testId="icon-preview"
+              />
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-sm text-slate-700">
+            {shown ? iconLabel(fontGisName(shown.url) ?? '') : t('No icon chosen yet')}
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => setPicking(true)}>
+            {shown ? t('Change…') : t('Choose icon…')}
+          </Button>
+          <IconPicker
+            open={picking}
+            onOpenChange={setPicking}
+            value={shown?.url ?? ''}
+            color={color}
+            onPick={setUrl}
+          />
+        </div>
+      )}
+      {kind === 'image' && (
         <div className="space-y-2" data-testid="marker-controls">
           <MarkerUrlField
             id="sym-marker-url"
             label={t('Image address (URL)')}
-            value={marker?.url ?? ''}
-            onValid={(url) =>
-              update(styleLayer.id, (l) => {
-                const m = markerOf(l);
-                return withMarker(l, { ...(m ?? { size: DEFAULT_MARKER_SIZE }), url });
-              })
-            }
+            value={shown?.url ?? ''}
+            onValid={setUrl}
           />
-          {!marker && (
+          {!shown && (
             <p className="text-xs text-slate-500">
               {t(
                 'A public image on the internet ({{formats}}). The server must allow cross-origin use; the image is checked before it is used.',
@@ -217,56 +256,87 @@ export function PointSymbolSection({ styleLayer }: { styleLayer: DataStyleLayer 
               )}
             </p>
           )}
-          {marker && (
-            <>
-              {!sizeByClass && (
-                <Row label={t('Size (px)')} htmlFor="sym-marker-size">
+        </div>
+      )}
+      {shown && (
+        <div className="space-y-2">
+          {!sizeByClass && (
+            <Row label={t('Size (px)')} htmlFor="sym-marker-size">
+              <NumberInput
+                id="sym-marker-size"
+                label={t('Image size')}
+                value={shown.size}
+                min={MIN_MARKER_SIZE}
+                max={MAX_MARKER_SIZE}
+                step={1}
+                onChange={(size) => patch({ size })}
+              />
+            </Row>
+          )}
+          <Row label={t('Rotation (°)')} htmlFor="sym-marker-rotate">
+            <NumberInput
+              id="sym-marker-rotate"
+              label={t('Image rotation')}
+              value={shown.rotate ?? 0}
+              min={-180}
+              max={180}
+              step={5}
+              onChange={(rotate) => patch({ rotate })}
+            />
+          </Row>
+          <Row label={kind === 'icon' ? t('Icon') : t('Image')} htmlFor="sym-marker-transparency">
+            <TransparencyInput
+              id="sym-marker-transparency"
+              label={t('Image transparency')}
+              opacity={shown.opacity ?? 1}
+              onChange={(opacity) => patch({ opacity })}
+            />
+          </Row>
+          {kind === 'icon' && (
+            <Row label={t('Halo')} htmlFor="sym-marker-halo">
+              <Switch
+                checked={!!halo && halo.width > 0}
+                onCheckedChange={(v) => patch({ halo: v ? DEFAULT_HALO : null })}
+                aria-label={t('Draw a halo around the icon')}
+              />
+              {halo && halo.width > 0 && (
+                <>
+                  <ColorInput
+                    label={t('Halo colour')}
+                    value={halo.color}
+                    onChange={(c) => patch({ halo: { ...halo, color: c } })}
+                  />
                   <NumberInput
-                    id="sym-marker-size"
-                    label={t('Image size')}
-                    value={marker.size}
-                    min={MIN_MARKER_SIZE}
-                    max={MAX_MARKER_SIZE}
-                    step={1}
-                    onChange={(size) => patch({ size })}
+                    id="sym-marker-halo"
+                    label={t('Halo width')}
+                    value={halo.width}
+                    min={0.5}
+                    max={MAX_HALO_WIDTH}
+                    step={0.5}
+                    onChange={(width) => patch({ halo: { ...halo, width } })}
                   />
-                </Row>
+                </>
               )}
-              <Row label={t('Rotation (°)')} htmlFor="sym-marker-rotate">
-                <NumberInput
-                  id="sym-marker-rotate"
-                  label={t('Image rotation')}
-                  value={marker.rotate ?? 0}
-                  min={-180}
-                  max={180}
-                  step={5}
-                  onChange={(rotate) => patch({ rotate })}
-                />
-              </Row>
-              <Row label={t('Image')} htmlFor="sym-marker-transparency">
-                <TransparencyInput
-                  id="sym-marker-transparency"
-                  label={t('Image transparency')}
-                  opacity={marker.opacity ?? 1}
-                  onChange={(opacity) => patch({ opacity })}
-                />
-              </Row>
-              <Row label={t('Overlap')}>
-                <label className="flex items-center gap-2 text-sm">
-                  <Switch
-                    checked={marker.allow_overlap ?? true}
-                    onCheckedChange={(v) => patch({ allow_overlap: v })}
-                    aria-label={t('Show overlapping symbols')}
-                  />
-                  {(marker.allow_overlap ?? true) ? t('Show all') : t('Hide overlapping')}
-                </label>
-              </Row>
-              {r.type === 'categorized' && (
-                <p className="text-xs text-slate-500">
-                  {t('Categories can have their own image (Renderer above); others use this one.')}
-                </p>
-              )}
-            </>
+            </Row>
+          )}
+          <Row label={t('Overlap')}>
+            <label className="flex items-center gap-2 text-sm">
+              <Switch
+                checked={shown.allow_overlap ?? true}
+                onCheckedChange={(v) => patch({ allow_overlap: v })}
+                aria-label={t('Show overlapping symbols')}
+              />
+              {(shown.allow_overlap ?? true) ? t('Show all') : t('Hide overlapping')}
+            </label>
+          </Row>
+          {r.type === 'categorized' && (
+            <p className="text-xs text-slate-500">
+              {kind === 'icon'
+                ? t(
+                    'The icon takes the colours of the renderer above; categories can have their own icon.',
+                  )
+                : t('Categories can have their own image (Renderer above); others use this one.')}
+            </p>
           )}
         </div>
       )}

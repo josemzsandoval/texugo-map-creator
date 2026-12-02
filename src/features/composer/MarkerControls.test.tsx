@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LayerField } from '@/data/fields';
 import { dataLayers } from '@/map/styleDoc';
 import type { VectorStyleLayer as DataStyleLayer } from '@/map/types';
+import { FONT_GIS_CDN, FONT_GIS_VERSION, type FontGisCatalogue } from '@/symbology/fontGis';
 import { markerOf, withMarker } from '@/symbology/markers';
 import { exportSymbology } from '@/symbology/symbologyFile';
 
@@ -80,7 +81,7 @@ describe('PointSymbolSection', () => {
 
   it('switches a point layer to a checked image and back to circles', async () => {
     render(<Live />);
-    await userEvent.click(screen.getByRole('radio', { name: 'Image' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Image URL' }));
     // Nothing changes until an address passes the check.
     expect(markerOf(current())).toBeNull();
     await userEvent.type(screen.getByLabelText('Image address (URL)'), `${PIN}{Enter}`);
@@ -96,6 +97,40 @@ describe('PointSymbolSection', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: 'Circle' }));
     expect(markerOf(current())).toBeNull();
+  });
+
+  it('picks a font-gis icon from the library, tinted, with a halo option', async () => {
+    const catalogue: FontGisCatalogue = {
+      version: FONT_GIS_VERSION,
+      icons: [
+        { name: 'poi', theme: 'poi', search: ['pin'], path: 'svg/poi/uEA16-poi.svg' },
+        { name: 'tree', theme: 'misc', search: [], path: 'svg/misc/uEB00-tree.svg' },
+      ],
+    };
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(catalogue)));
+    try {
+      render(<Live />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Icon' }));
+      const dialog = await screen.findByRole('dialog');
+      const grid = await within(dialog).findByRole('list', { name: 'Icons' });
+      expect(within(grid).getAllByRole('button')).toHaveLength(2);
+      await userEvent.type(within(dialog).getByLabelText('Search icons'), 'pin');
+      expect(within(grid).getAllByRole('button')).toHaveLength(1);
+      await userEvent.click(within(grid).getByRole('button', { name: 'Poi' }));
+
+      const url = FONT_GIS_CDN + 'svg/poi/uEA16-poi.svg';
+      expect(markerOf(current())).toEqual({ url, size: 24 });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByTestId('icon-controls')).toHaveTextContent('Poi');
+
+      // The default halo is on; switching it off stores null.
+      await userEvent.click(screen.getByRole('switch', { name: 'Draw a halo around the icon' }));
+      expect(markerOf(current())?.halo).toBeNull();
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 });
 

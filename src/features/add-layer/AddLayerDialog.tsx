@@ -2,11 +2,12 @@
  * Add data to the map: GeoJSON (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
  * raster tiles and WMS, OGC API Features and WFS.
  */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
+import { cn } from '@/components/ui/cn';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
@@ -28,6 +29,7 @@ import {
   vectorXyz,
   wfsCapabilities,
   wfsSource,
+  serviceLegendUrl,
   wmsCapabilities,
   wmsSource,
   type OgcCollection,
@@ -272,11 +274,19 @@ function ServiceLayerPicker({
   selected,
   onToggle,
   multiple,
+  wms,
 }: {
   layers: ServiceLayer[];
   selected: string[];
   onToggle: (name: string) => void;
   multiple: boolean;
+  /** WMS: style choice and legend preview for the selected layers. */
+  wms?: {
+    url: string;
+    version: string;
+    styles: Record<string, string>;
+    onStyle: (layer: string, style: string) => void;
+  };
 }) {
   const { t } = useTranslation();
   return (
@@ -301,9 +311,57 @@ function ServiceLayerPicker({
               )}
             </span>
           </label>
+          {wms && selected.includes(l.name) && <WmsLayerExtras layer={l} wms={wms} />}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A selected WMS layer: its style (when there are several) and legend preview. */
+function WmsLayerExtras({
+  layer,
+  wms,
+}: {
+  layer: ServiceLayer;
+  wms: NonNullable<Parameters<typeof ServiceLayerPicker>[0]['wms']>;
+}) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const style = wms.styles[layer.name] ?? '';
+  const legend = serviceLegendUrl(wms.url, wms.version, layer, style || undefined);
+  useEffect(() => setFailed(false), [legend]);
+  const styles = layer.styles ?? [];
+  return (
+    <div className="ml-6 mt-1 space-y-1">
+      {styles.length > 1 && (
+        <label className="flex items-center gap-2 text-xs text-slate-600">
+          <span className="shrink-0">{t('Style')}</span>
+          <select
+            className={cn(selectClass, 'h-7 py-0 text-xs')}
+            value={style}
+            onChange={(e) => wms.onStyle(layer.name, e.target.value)}
+            aria-label={t('Style of {{title}}', { title: layer.title })}
+          >
+            <option value="">{t('Default')}</option>
+            {styles.map((s) => (
+              <option key={s.name} value={s.name}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!failed && (
+        <img
+          src={legend}
+          alt={t('Legend of {{title}}', { title: layer.title })}
+          loading="lazy"
+          className="max-h-24 max-w-full rounded-sm bg-white"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </div>
   );
 }
 
@@ -316,6 +374,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
   const [tileSize, setTileSize] = useState(256);
   const [caps, setCaps] = useState<{ version: string; layers: ServiceLayer[] } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  const [styles, setStyles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   const discover = async () => {
@@ -325,6 +384,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
     try {
       const c = await wmsCapabilities(url);
       setCaps(c);
+      setStyles({});
       setPicked(c.layers[0] ? [c.layers[0].name] : []);
     } catch (e) {
       setError(errorText(e));
@@ -341,7 +401,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
         url,
         caps.version,
         caps.layers.filter((l) => picked.includes(l.name)),
-        { title },
+        { title, styles },
       ),
     );
   };
@@ -401,6 +461,12 @@ function RasterTab({ onDone }: { onDone: () => void }) {
           onToggle={(n) =>
             setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n])
           }
+          wms={{
+            url,
+            version: caps.version,
+            styles,
+            onStyle: (layer, style) => setStyles({ ...styles, [layer]: style }),
+          }}
         />
       )}
       {(mode === 'xyz' || caps) && (

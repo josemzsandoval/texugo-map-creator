@@ -152,14 +152,21 @@
         },
         "marker": {
           "type": ["object", "null"],
-          "description": "Points drawn as an image (exported as the <id>__icon symbol layer; image ids are 'marker:<url>').",
+          "description": "Points drawn as an image (exported as the <id>__icon symbol layer; image ids are 'marker:<url>'). font-gis icon URLs (https://cdn.jsdelivr.net/npm/font-gis@…) are SDF images tinted with the circle colour.",
           "required": ["url", "size"],
           "properties": {
             "url": { "type": "string" },
             "size": { "type": "number", "minimum": 1 },
             "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
             "rotate": { "type": "number" },
-            "allow_overlap": { "type": "boolean" }
+            "allow_overlap": { "type": "boolean" },
+            "halo": {
+              "type": ["object", "null"],
+              "properties": {
+                "color": { "type": "string" },
+                "width": { "type": "number", "minimum": 0 }
+              }
+            }
           }
         },
         "opacity": {
@@ -207,6 +214,19 @@
             "properties": {
               "id": { "type": "string" },
               "fields": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        },
+        "legends": {
+          "type": "array",
+          "description": "WMS: one legend image per layer (LegendURL from GetCapabilities, or GetLegendGraphic).",
+          "items": {
+            "type": "object",
+            "required": ["layer", "title", "url"],
+            "properties": {
+              "layer": { "type": "string" },
+              "title": { "type": "string" },
+              "url": { "type": "string" }
             }
           }
         }

@@ -1,9 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { newDeckLayer } from '@/deck/defaults';
 import type { DeckCategorized } from '@/deck/types';
+import { Toaster } from '@/components/ui/Toaster';
+import { dataLayers } from '@/map/styleDoc';
 import { addTestLayer } from '@/test/layers';
 
 import { useComposer } from './composerSlice';
@@ -63,5 +65,82 @@ describe('layer list legends', () => {
 
   it('gives text layers no legend', () => {
     expect(within(rowOf('data-deck-layer', text.id)).queryByTestId('legend-toggle')).toBeNull();
+  });
+});
+
+describe('map service legends', () => {
+  beforeEach(() => useComposer.getState().newMap());
+
+  it('shows the WMS legend images of a raster layer', async () => {
+    const [id] = useComposer.getState().addSource({
+      id: 'wms1',
+      source: { type: 'raster', tiles: ['https://maps.example.org/wms?BBOX={bbox-epsg-3857}'] },
+      info: {
+        kind: 'wms',
+        title: 'Roads',
+        url: 'https://maps.example.org/wms',
+        params: { layers: 'roads', version: '1.3.0' },
+        legends: [{ layer: 'roads', title: 'Roads', url: 'https://maps.example.org/roads.png' }],
+      },
+      layers: [{ type: 'raster' }],
+    });
+    render(<LayerPanel onAdd={() => {}} />);
+    const row = rowOf('data-style-layer', id as string);
+    await userEvent.click(within(row).getByTestId('legend-toggle'));
+    expect(within(row).getByTestId('service-legend-image')).toHaveAttribute(
+      'src',
+      'https://maps.example.org/roads.png',
+    );
+  });
+
+  it('gives plain XYZ rasters no legend', () => {
+    const [id] = useComposer.getState().addSource({
+      id: 'xyz1',
+      source: { type: 'raster', tiles: ['https://t.example.org/{z}/{x}/{y}.png'] },
+      info: { kind: 'raster-xyz', title: 'Tiles' },
+      layers: [{ type: 'raster' }],
+    });
+    render(<LayerPanel onAdd={() => {}} />);
+    expect(
+      within(rowOf('data-style-layer', id as string)).queryByTestId('legend-toggle'),
+    ).toBeNull();
+  });
+});
+
+describe('removing a layer', () => {
+  beforeEach(() => {
+    useComposer.getState().newMap();
+    addTestLayer({ id: 'parks', title: 'Parks', geom_type: 'Polygon' });
+    useComposer.temporal.getState().clear();
+  });
+
+  const count = () => dataLayers(useComposer.getState().style).length;
+
+  it('removes at once and offers Undo in a toast', async () => {
+    render(
+      <>
+        <LayerPanel onAdd={() => {}} />
+        <Toaster />
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Parks' }));
+    expect(count()).toBe(0);
+    expect(await screen.findByText('Removed Parks')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(count()).toBe(1);
+    await waitFor(() => expect(screen.queryByText('Removed Parks')).toBeNull());
+  });
+
+  it('closes the toast once the map changes again', async () => {
+    render(
+      <>
+        <LayerPanel onAdd={() => {}} />
+        <Toaster />
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Parks' }));
+    expect(await screen.findByText('Removed Parks')).toBeInTheDocument();
+    act(() => useComposer.getState().setTitle('Another title'));
+    await waitFor(() => expect(screen.queryByText('Removed Parks')).toBeNull());
   });
 });

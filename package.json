@@ -14,7 +14,8 @@
     "test": "vitest",
     "i18n:extract": "i18next-cli extract && prettier --write src/i18n/locales",
     "i18n:status": "i18next-cli status",
-    "examples": "vite-node scripts/build-examples.ts && prettier --write examples"
+    "examples": "vite-node scripts/build-examples.ts && prettier --write examples",
+    "icons:font-gis": "vite-node scripts/fetch-font-gis.ts"
   },
   "dependencies": {
     "@deck.gl/aggregation-layers": "^9.4.1",

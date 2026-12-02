@@ -521,6 +521,15 @@
         "allow_overlap": {
           "type": "boolean",
           "description": "Draw every symbol, even where they overlap (default true)."
+        },
+        "halo": {
+          "type": ["object", "null"],
+          "description": "Tinted font-gis icons only: an outline around the icon (missing = white, 1.5 px; null = none).",
+          "required": ["color", "width"],
+          "properties": {
+            "color": { "type": "string" },
+            "width": { "type": "number", "minimum": 0, "maximum": 10 }
+          }
         }
       }
     }

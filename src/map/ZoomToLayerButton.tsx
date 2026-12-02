@@ -25,7 +25,7 @@ export function ZoomToLayerButton({
         onClick();
       }}
       className={cn(
-        'flex h-7 w-7 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+        'flex h-11 w-11 shrink-0 items-center md:h-7 md:w-7 justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
         className,
       )}
     >

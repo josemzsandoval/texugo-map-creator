@@ -53,6 +53,11 @@ export interface PointMarker {
   rotate?: number;
   /** Draw every symbol, even where they overlap (default true). */
   allow_overlap?: boolean;
+  /**
+   * Tinted (font-gis) icons only: outline around the icon. Missing = the default
+   * white halo; null = none.
+   */
+  halo?: { color: string; width: number } | null;
 }
 
 export interface PolygonStroke {

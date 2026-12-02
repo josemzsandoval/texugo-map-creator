@@ -8,11 +8,14 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { Input } from '@/components/ui/Input';
+import { pillItem } from '@/components/ui/focus';
+import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Spinner } from '@/components/ui/Spinner';
 import { Switch } from '@/components/ui/Switch';
 import type { VectorStyleLayer as DataStyleLayer } from '@/map/types';
-import { LegendPreview } from '@/symbology/LegendPreview';
-import { markerOf, markerSrc } from '@/symbology/markers';
+import { isFontGisUrl } from '@/symbology/fontGis';
+import { LegendPreview, TintedIcon } from '@/symbology/LegendPreview';
+import { isTinted, markerOf, markerSrc } from '@/symbology/markers';
 import { polygonStroke, withPolygonStroke } from '@/symbology/stroke';
 import { DEFAULT_CATEGORIZED_RAMP, DEFAULT_GRADUATED_RAMP, rampColors } from '@/symbology/ramps';
 import {
@@ -32,6 +35,7 @@ import {
 
 import { fetchCategories, fetchStats } from './api';
 import { useComposer } from './composerSlice';
+import { IconPicker } from './IconPicker';
 import { MarkerUrlField, PointSymbolSection } from './MarkerControls';
 import { defaultColor } from './palette';
 import { RampSelect } from './RampSelect';
@@ -224,8 +228,10 @@ export function SymbologyEditor({
   const stroke = kind === 'fill' ? polygonStroke(sl) : null;
   const strokePatch = (patch: Parameters<typeof withPolygonStroke>[1]) =>
     update(sl.id, (l) => withPolygonStroke(l, patch));
-  /** Image points: colours, radius and circle stroke don't apply. */
+  /** Image points: radius and circle stroke don't apply (nor colours, unless tinted). */
   const imagePoints = !!markerOf(sl);
+  /** Icon points (font-gis): drawn in the renderer's colours. */
+  const iconPoints = isTinted(markerOf(sl));
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -306,34 +312,24 @@ export function SymbologyEditor({
   return (
     <div className="space-y-4" data-testid="symbology-editor">
       <Section title={t('Renderer')}>
-        <div
-          role="radiogroup"
-          aria-label={t('Renderer')}
-          className="grid grid-cols-3 gap-1 rounded-md bg-slate-100 p-1"
-        >
-          {(['simple', 'graduated', 'categorized'] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              role="radio"
-              aria-checked={renderer.type === kind}
-              disabled={busy || (!canClassify && kind !== 'simple' && renderer.type !== kind)}
-              onClick={() => pickType(kind)}
-              className={cn(
-                'rounded px-2 py-1 text-sm capitalize',
-                renderer.type === kind
-                  ? 'bg-surface font-medium shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900',
-              )}
-            >
-              {kind === 'simple'
+        <RadioGroup
+          label={t('Renderer')}
+          value={renderer.type}
+          disabled={busy}
+          options={(['simple', 'graduated', 'categorized'] as const).map((kind) => ({
+            value: kind,
+            label:
+              kind === 'simple'
                 ? t('Simple')
                 : kind === 'graduated'
                   ? t('Graduated')
-                  : t('Categorized')}
-            </button>
-          ))}
-        </div>
+                  : t('Categorized'),
+            disabled: !canClassify && kind !== 'simple' && renderer.type !== kind,
+          }))}
+          onChange={(kind) => pickType(kind)}
+          className="grid grid-cols-3 gap-1 rounded-md bg-slate-100 p-1"
+          itemClassName={pillItem}
+        />
         {!canClassify && (
           <p className="text-xs text-slate-500" data-testid="no-classify">
             {t(
@@ -369,6 +365,7 @@ export function SymbologyEditor({
               categorize={categorize}
               apply={apply}
               images={imagePoints}
+              icons={iconPoints}
             />
           )}
         </fieldset>
@@ -376,6 +373,15 @@ export function SymbologyEditor({
 
       <Section title={t('Symbol')}>
         {kind === 'circle' && <PointSymbolSection key={sl.id} styleLayer={sl} />}
+        {iconPoints && renderer.type === 'simple' && (
+          <Row label={t('Colour')}>
+            <ColorInput
+              label={t('Icon colour')}
+              value={constantColor(sl) ?? renderer.color ?? '#000000'}
+              onChange={(c) => apply({ type: 'simple', color: c })}
+            />
+          </Row>
+        )}
         {/* Fill (points, polygons) or the line itself: colour + transparency. */}
         {!imagePoints && (
           <Row label={kind === 'line' ? t('Line') : t('Fill')} htmlFor="sym-fill-transparency">
@@ -676,6 +682,7 @@ function CategorizedControls({
   categorize,
   apply,
   images = false,
+  icons = false,
 }: {
   r: CategorizedRenderer;
   fields: LayerField[];
@@ -684,9 +691,15 @@ function CategorizedControls({
   apply: (r: Renderer) => void;
   /** Image points: each category can have its own image. */
   images?: boolean;
+  /** Icon points (font-gis): category images come from the icon library. */
+  icons?: boolean;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<number | null>(null);
+  const [picking, setPicking] = useState<number | null>(null);
+  /** The category's own image, when it can be drawn with this layer's marker kind. */
+  const ownImage = (c: { image?: string | null }) =>
+    c.image && isFontGisUrl(c.image) === icons ? c.image : null;
   const setImage = (i: number, image: string | null) =>
     apply({
       ...r,
@@ -744,15 +757,27 @@ function CategorizedControls({
                   className={cn(
                     'flex h-7 w-7 shrink-0 items-center justify-center rounded border text-xs',
                     editing === i ? 'border-brand-500 ring-1 ring-brand-500' : 'border-slate-300',
-                    !c.image && 'border-dashed text-slate-500',
+                    !ownImage(c) && 'border-dashed text-slate-500',
                   )}
-                  aria-label={t('Image for {{value}}', { value: String(c.value) })}
+                  aria-label={
+                    icons
+                      ? t('Icon for {{value}}', { value: String(c.value) })
+                      : t('Image for {{value}}', { value: String(c.value) })
+                  }
                   aria-expanded={editing === i}
-                  title={c.image ? c.image : t('Use the layer image')}
+                  title={
+                    ownImage(c) ?? (icons ? t('Use the layer icon') : t('Use the layer image'))
+                  }
                   onClick={() => setEditing(editing === i ? null : i)}
                 >
-                  {c.image ? (
-                    <img src={markerSrc(c.image)} alt="" className="h-5 w-5 object-contain" />
+                  {ownImage(c) && icons ? (
+                    <TintedIcon src={markerSrc(c.image as string)} color={c.color} size={20} />
+                  ) : ownImage(c) ? (
+                    <img
+                      src={markerSrc(c.image as string)}
+                      alt=""
+                      className="h-5 w-5 object-contain"
+                    />
                   ) : (
                     <Plus aria-hidden className="h-4 w-4" />
                   )}
@@ -770,14 +795,30 @@ function CategorizedControls({
                 <X aria-hidden className="h-4 w-4" />
               </button>
             </div>
-            {images && editing === i && (
+            {images && icons && editing === i && (
+              <div className="mb-2 ml-9 mt-1 flex items-center gap-3">
+                <Button size="sm" variant="secondary" onClick={() => setPicking(i)}>
+                  {t('Choose icon…')}
+                </Button>
+                {ownImage(c) && (
+                  <button
+                    type="button"
+                    className="text-xs text-brand-700 hover:underline"
+                    onClick={() => setImage(i, null)}
+                  >
+                    {t('Use the layer icon')}
+                  </button>
+                )}
+              </div>
+            )}
+            {images && !icons && editing === i && (
               <div className="mb-2 ml-9 mt-1 space-y-1">
                 <MarkerUrlField
                   label={t('Image address for {{value}}', { value: String(c.value) })}
-                  value={c.image ?? ''}
+                  value={ownImage(c) ?? ''}
                   onValid={(url) => setImage(i, url)}
                 />
-                {c.image && (
+                {ownImage(c) && (
                   <button
                     type="button"
                     className="text-xs text-brand-700 hover:underline"
@@ -791,6 +832,20 @@ function CategorizedControls({
           </li>
         ))}
       </ul>
+      {icons && (
+        <IconPicker
+          open={picking !== null}
+          onOpenChange={(o) => !o && setPicking(null)}
+          value={picking !== null ? (ownImage(r.categories[picking] ?? {}) ?? '') : ''}
+          color={picking !== null ? (r.categories[picking]?.color ?? '#475569') : '#475569'}
+          title={
+            picking !== null
+              ? t('Icon for {{value}}', { value: String(r.categories[picking]?.value ?? '') })
+              : undefined
+          }
+          onPick={(url) => picking !== null && setImage(picking, url)}
+        />
+      )}
       <div className="flex items-center gap-2 text-sm">
         <ColorInput
           label={t('Other colour')}
