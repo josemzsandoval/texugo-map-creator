@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "symbology-v1.schema.json",
-  "title": "Texugo GIS Portal layer symbology",
-  "description": "A layer's style (renderer, symbol paint, polygon stroke, image point symbol, labels, zoom range and filter), exported from the map composer. Import it onto a layer of the same geometry. See docs/symbology-json.md.",
+  "$id": "https://raw.githubusercontent.com/josemzsandoval/texugo-map-creator/main/public/schemas/texugo-map-creator-symbology-v1.schema.json",
+  "title": "Texugo Map Creator layer symbology (v1)",
+  "description": "A layer's style (renderer, symbol paint, polygon stroke, image point symbol, labels, zoom range and filter), exported from Texugo Map Creator. Import it onto a layer of the same geometry. See docs/symbology-json.md.",
   "type": "object",
   "required": ["format", "version", "source", "symbology"],
   "properties": {

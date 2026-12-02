@@ -3,7 +3,7 @@
  * labels, zoom range, filter) as a portable JSON document, so it can be exported
  * from one layer and imported onto another layer of the same geometry.
  *
- * The format is described by public/schemas/symbology-v1.schema.json (for
+ * The format is described by public/schemas/texugo-map-creator-symbology-v1.schema.json (for
  * editors and other tools) and validated here with zod. Keep the two in step.
  * See docs/symbology-json.md.
  */
@@ -31,7 +31,7 @@ import { polygonStroke, withPolygonStroke } from './stroke';
 export const SYMBOLOGY_FORMAT = 'texugo-map-creator/symbology';
 export const SYMBOLOGY_VERSION = 1;
 /** Served from `public/` (see Vite's BASE_URL). */
-export const SYMBOLOGY_SCHEMA_PATH = 'schemas/symbology-v1.schema.json';
+export const SYMBOLOGY_SCHEMA_PATH = 'schemas/texugo-map-creator-symbology-v1.schema.json';
 /** Larger files are refused before parsing. */
 export const MAX_SYMBOLOGY_FILE_BYTES = 1024 * 1024;
 

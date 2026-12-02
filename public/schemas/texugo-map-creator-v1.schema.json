@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "texugo-map-creator-v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/josemzsandoval/texugo-map-creator/main/public/schemas/texugo-map-creator-v1.schema.json",
   "title": "Texugo Map Creator document (v1)",
   "description": "A MapLibre style (version 8, https://maplibre.org/maplibre-style-spec/) whose metadata.texugo_map_creator holds Texugo Map Creator's settings: title, how each source was added, deck.gl layers, and per-layer symbology. This schema checks the outline of the style and Texugo Map Creator's metadata in detail; the MapLibre parts (paint, layout, expressions) are checked by the style spec's own validator.",
   "type": "object",

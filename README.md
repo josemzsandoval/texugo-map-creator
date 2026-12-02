@@ -78,7 +78,7 @@ You need Node 20 or later.
   `ImageServer` tile or export URLs use the REST `…/legend?f=json`.
 - **Symbology** (simple, graduated, categorized), point icons, image markers, polygon outlines,
   labels, a filter builder, zoom ranges and raster adjustments. Each layer's symbology
-  can be exported and imported as JSON (`public/schemas/symbology-v1.schema.json`).
+  can be exported and imported as JSON: see [docs/symbology-json.md](docs/symbology-json.md).
   - **Point icons** come from [font-gis](https://github.com/Viglino/font-gis), by
     Jean-Marc Viglino, under CC BY 4.0 ([credits](#credits-and-attribution)). They are
     drawn in the renderer's colours, with an optional halo.
@@ -235,7 +235,7 @@ public/schemas/   JSON Schemas (map document, symbology file)
 examples/         sample documents
 scripts/          build-examples.ts, fetch-font-gis.ts (vendors the icons)
 public/icons/font-gis/  vendored font-gis icons (CC BY 4.0), their catalogue and NOTICE
-docs/assets/      README images (logo)
+docs/             symbology-json.md (symbology file format), assets/ (logo)
 ```
 
 See [TECHNICAL.md](TECHNICAL.md) for how the parts fit together.
