@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Alert } from '@/components/ui/Alert';
 import { Input } from '@/components/ui/Input';
+import { ResizablePanel } from '@/components/ui/ResizablePanel';
 import { Spinner } from '@/components/ui/Spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { useLayerFields } from '@/data/fields';
@@ -91,10 +92,10 @@ export function LayerSidePanel({
   };
 
   return (
-    <aside
+    <ResizablePanel
       data-slot="symbology"
       aria-label={t('Style of {{title}}', { title })}
-      className="absolute inset-0 z-20 flex w-full shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-surface md:static md:z-auto md:w-80"
+      className="border-l border-slate-200 bg-surface"
     >
       <div className="flex items-start gap-2 border-b border-slate-100 px-4 py-3">
         <div className="min-w-0 flex-1 space-y-1">
@@ -213,6 +214,6 @@ export function LayerSidePanel({
           </Tabs>
         </>
       )}
-    </aside>
+    </ResizablePanel>
   );
 }

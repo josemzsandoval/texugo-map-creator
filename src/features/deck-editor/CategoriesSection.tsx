@@ -24,13 +24,8 @@ import {
 import { labelField } from '@/deck/defaults';
 import { LAYER_TYPES } from '@/deck/layerTypes';
 import type { DeckCategorized, DeckCategory, DeckLayerSpec } from '@/deck/types';
-import {
-  ColorInput,
-  RampSelect,
-  Row,
-  Section,
-  selectClass,
-} from '@/features/composer/SymbologyEditor';
+import { RampSelect } from '@/features/composer/RampSelect';
+import { ColorInput, Row, Section, selectClass } from '@/features/composer/SymbologyEditor';
 import type { GeoFeature } from '@/map/types';
 import { DEFAULT_CATEGORIZED_RAMP } from '@/symbology/ramps';
 
