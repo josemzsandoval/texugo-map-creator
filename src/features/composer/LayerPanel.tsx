@@ -30,6 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
+import { focusRing, iconButton } from '@/components/ui/focus';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,13 +48,16 @@ import type { DataStyleLayer, VectorStyleLayer } from '@/map/types';
 import { mapMetaOf, type SourceInfo } from '@/document/meta';
 import { layerExtent } from '@/map/extent';
 import { ZoomToLayerButton } from '@/map/ZoomToLayerButton';
-import { LegendPreview } from '@/symbology/LegendPreview';
-import { markerOf, markerSrc } from '@/symbology/markers';
+import { LegendPreview, TintedIcon } from '@/symbology/LegendPreview';
+import { isTinted, markerOf, markerSrc } from '@/symbology/markers';
 import { SourceKindBadge } from './SourceKindBadge';
 import { DeckLegendBody, RowLegend } from './RowLegend';
+import { RasterLegend } from './RasterLegend';
+import { rasterLegendSource } from '@/symbology/rasterLegend';
 import { inZoomRange, zoomRangeOf, zoomRangeText } from '@/map/zoomRange';
 
 import { useComposer } from './composerSlice';
+import { removeWithUndo } from './removeWithUndo';
 import { defaultColor } from './palette';
 import { getOpacity, isVisible } from './styleModel';
 import {
@@ -65,6 +69,12 @@ import {
   stackEntries,
 } from './tilesetGroups';
 
+/**
+ * The second line of a row lines up with its title: after the drag handle and the eye
+ * button, which are 44 px touch targets on phones and compact from `md` up.
+ */
+const ROW_INDENT = 'pl-[6.25rem] md:pl-[3.25rem]';
+
 function Swatch({ sl }: { sl: DataStyleLayer }) {
   if (sl.type === 'raster') {
     return (
@@ -75,6 +85,16 @@ function Swatch({ sl }: { sl: DataStyleLayer }) {
     );
   }
   const marker = markerOf(sl as VectorStyleLayer);
+  if (marker && isTinted(marker)) {
+    return (
+      <TintedIcon
+        src={markerSrc(marker.url)}
+        color={swatchColor(sl) ?? '#475569'}
+        size={16}
+        testId="layer-swatch-icon"
+      />
+    );
+  }
   if (marker) {
     return (
       <img
@@ -131,6 +151,11 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
   const range = zoomRangeOf(sl);
   const rangeText = zoomRangeText(range);
   const outOfRange = !inZoomRange(range, zoom);
+  const sourceSpec = useComposer((s) => s.style.sources[sl.source]);
+  const serviceLegend = useMemo(
+    () => (sl.type === 'raster' ? rasterLegendSource(info, sourceSpec) : null),
+    [sl.type, info, sourceSpec],
+  );
 
   return (
     <li
@@ -148,7 +173,11 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="cursor-grab touch-none rounded p-1 text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className={cn(
+            iconButton,
+            focusRing,
+            'cursor-grab touch-none text-slate-500 hover:text-slate-700',
+          )}
           aria-label={t('Reorder {{name}} (position {{position}})', { name: title, position })}
           {...attributes}
           {...listeners}
@@ -158,7 +187,9 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         <button
           type="button"
           className={cn(
-            'rounded p-1 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+            iconButton,
+            focusRing,
+            'hover:bg-slate-100',
             visible ? 'text-slate-700' : 'text-slate-500',
           )}
           aria-pressed={visible}
@@ -185,14 +216,17 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         )}
         <button
           type="button"
-          className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className={cn(
+            iconButton,
+            'text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500',
+          )}
           aria-label={t('Remove {{title}}', { title })}
-          onClick={() => remove(sl.id)}
+          onClick={() => removeWithUndo(title, () => remove(sl.id))}
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[3.25rem]">
+      <div className={`mt-1 flex flex-wrap items-center gap-1.5 ${ROW_INDENT}`}>
         {info && !member && <SourceKindBadge kind={info.kind} />}
         {rangeText && (
           <span
@@ -207,7 +241,7 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         )}
       </div>
       {!member && (
-        <label className="mt-1.5 flex items-center gap-2 pl-[3.25rem] text-xs text-slate-600">
+        <label className={`mt-1.5 flex items-center gap-2 ${ROW_INDENT} text-xs text-slate-600`}>
           <span className="w-12 shrink-0">{t('Opacity')}</span>
           <input
             type="range"
@@ -223,9 +257,16 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         </label>
       )}
       {sl.type !== 'raster' && (
-        <div className="mt-1 flex flex-wrap pl-[3.25rem]">
+        <div className={`mt-1 flex flex-wrap ${ROW_INDENT}`}>
           <RowLegend title={title}>
             <LegendPreview styleLayer={sl as VectorStyleLayer} />
+          </RowLegend>
+        </div>
+      )}
+      {serviceLegend && (
+        <div className={`mt-1 flex flex-wrap ${ROW_INDENT}`}>
+          <RowLegend title={title}>
+            <RasterLegend legend={serviceLegend} />
           </RowLegend>
         </div>
       )}
@@ -282,7 +323,11 @@ function TilesetGroup({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="cursor-grab touch-none rounded p-1 text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className={cn(
+            iconButton,
+            focusRing,
+            'cursor-grab touch-none text-slate-500 hover:text-slate-700',
+          )}
           aria-label={t('Reorder {{name}} (position {{position}})', { name: title, position })}
           {...attributes}
           {...listeners}
@@ -292,7 +337,9 @@ function TilesetGroup({
         <button
           type="button"
           className={cn(
-            'rounded p-1 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+            iconButton,
+            focusRing,
+            'hover:bg-slate-100',
             anyVisible ? 'text-slate-700' : 'text-slate-500',
           )}
           aria-pressed={anyVisible}
@@ -303,7 +350,7 @@ function TilesetGroup({
         </button>
         <button
           type="button"
-          className="rounded px-1 text-slate-500 hover:bg-slate-100"
+          className={cn(iconButton, focusRing, 'text-slate-500 hover:bg-slate-100')}
           aria-expanded={open}
           aria-label={open ? t('Collapse {{title}}', { title }) : t('Expand {{title}}', { title })}
           onClick={() => setOpen(!open)}
@@ -326,7 +373,10 @@ function TilesetGroup({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="rounded px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50"
+                className={cn(
+                  focusRing,
+                  'min-h-11 rounded px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50 md:min-h-0',
+                )}
                 aria-label={t('Add an inner layer of {{title}}', { title })}
                 data-testid="add-inner-layer"
               >
@@ -360,20 +410,23 @@ function TilesetGroup({
         )}
         <button
           type="button"
-          className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className={cn(
+            iconButton,
+            'text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500',
+          )}
           aria-label={t('Remove {{title}}', { title })}
-          onClick={() => removeGroup(layerId)}
+          onClick={() => removeWithUndo(title, () => removeGroup(layerId))}
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[3.25rem]">
+      <div className={`mt-1 flex flex-wrap items-center gap-1.5 ${ROW_INDENT}`}>
         {info && <SourceKindBadge kind={info.kind} />}
         <span className="text-xs text-slate-500">
           {t('{{n}} inner layers drawn', { count: members.length, n: members.length })}
         </span>
       </div>
-      <label className="mt-1.5 flex items-center gap-2 pl-[3.25rem] text-xs text-slate-600">
+      <label className={`mt-1.5 flex items-center gap-2 ${ROW_INDENT} text-xs text-slate-600`}>
         <span className="w-12 shrink-0">{t('Opacity')}</span>
         <input
           type="range"
@@ -454,7 +507,11 @@ function DeckRow({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="cursor-grab touch-none rounded p-1 text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className={cn(
+            iconButton,
+            focusRing,
+            'cursor-grab touch-none text-slate-500 hover:text-slate-700',
+          )}
           aria-label={t('Reorder {{name}} (position {{position}})', { name: title, position })}
           {...attributes}
           {...listeners}
@@ -464,7 +521,9 @@ function DeckRow({
         <button
           type="button"
           className={cn(
-            'rounded p-1 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+            iconButton,
+            focusRing,
+            'hover:bg-slate-100',
             visible ? 'text-slate-700' : 'text-slate-500',
           )}
           aria-pressed={visible}
@@ -490,7 +549,11 @@ function DeckRow({
         {canLabel(spec) && (
           <button
             type="button"
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className={cn(
+              iconButton,
+              focusRing,
+              'text-slate-500 hover:bg-slate-100 hover:text-slate-700',
+            )}
             aria-label={t('Add a text layer from {{title}}', { title })}
             title={t('Add a text layer from {{title}}', { title })}
             onClick={() => void addTextLayerFrom(spec)}
@@ -500,19 +563,22 @@ function DeckRow({
         )}
         <button
           type="button"
-          className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className={cn(
+            iconButton,
+            'text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500',
+          )}
           aria-label={t('Remove {{title}}', { title })}
-          onClick={() => remove(spec.id)}
+          onClick={() => removeWithUndo(title, () => remove(spec.id))}
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-[3.25rem]">
+      <div className={`mt-1 flex flex-wrap items-center gap-1.5 ${ROW_INDENT}`}>
         <Badge tone="blue">deck.gl</Badge>
         <span className="text-xs text-slate-500">{typeLabel}</span>
       </div>
       {legend && (
-        <div className="mt-1 flex flex-wrap pl-[3.25rem]">
+        <div className={`mt-1 flex flex-wrap ${ROW_INDENT}`}>
           <RowLegend title={title}>
             <DeckLegendBody view={legend} />
           </RowLegend>

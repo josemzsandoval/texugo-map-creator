@@ -21,6 +21,9 @@ export const sourceInfoSchema = z
     inner_layers: z
       .array(z.object({ id: z.string(), fields: z.record(z.string()).optional() }).passthrough())
       .optional(),
+    legends: z
+      .array(z.object({ layer: z.string(), title: z.string(), url: z.string() }).passthrough())
+      .optional(),
   })
   .passthrough();
 

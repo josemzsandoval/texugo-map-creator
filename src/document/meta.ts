@@ -58,6 +58,17 @@ export interface SourceInfo {
   extent?: [number, number, number, number];
   /** Vector tiles: the inner layers. */
   inner_layers?: InnerLayer[];
+  /** WMS: one legend image per layer (LegendURL or GetLegendGraphic). */
+  legends?: SourceLegend[];
+}
+
+/** A legend image of a map service layer. */
+export interface SourceLegend {
+  /** The service layer name. */
+  layer: string;
+  title: string;
+  /** The legend image address. */
+  url: string;
 }
 
 /** `metadata.texugo_map_creator` on the style. */

@@ -9,6 +9,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
+import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Input } from '@/components/ui/Input';
 import { Spinner } from '@/components/ui/Spinner';
 import { astToCql2, FilterError, type FieldInfo } from '@/cql/ast';
@@ -303,27 +304,19 @@ function GroupBox({
     >
       <div className="flex items-center gap-2 text-xs">
         <span className="text-slate-500">{t('Match')}</span>
-        <div
-          role="radiogroup"
-          aria-label={t('Match')}
+        <RadioGroup
+          label={t('Match')}
+          value={group.join}
+          options={[
+            { value: 'and', label: 'all (AND)' },
+            { value: 'or', label: 'any (OR)' },
+          ]}
+          onChange={(join) => onChange({ ...group, join })}
           className="inline-flex rounded bg-slate-200 p-0.5"
-        >
-          {(['and', 'or'] as const).map((j) => (
-            <button
-              key={j}
-              type="button"
-              role="radio"
-              aria-checked={group.join === j}
-              onClick={() => onChange({ ...group, join: j })}
-              className={cn(
-                'rounded px-2 py-0.5',
-                group.join === j ? 'bg-surface font-medium shadow-sm' : 'text-slate-600',
-              )}
-            >
-              {j === 'and' ? 'all (AND)' : 'any (OR)'}
-            </button>
-          ))}
-        </div>
+          itemClassName={(on) =>
+            cn('rounded px-2 py-0.5', on ? 'bg-surface font-medium shadow-sm' : 'text-slate-600')
+          }
+        />
         {onRemove && (
           <button
             type="button"

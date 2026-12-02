@@ -20,7 +20,7 @@ export function RowLegend({ title, children }: { title: string; children: ReactN
     <>
       <button
         type="button"
-        className="inline-flex items-center gap-0.5 rounded text-xs text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="inline-flex min-h-11 items-center gap-0.5 rounded pr-2 text-xs text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus md:min-h-0 md:pr-0"
         aria-expanded={open}
         aria-controls={id}
         aria-label={

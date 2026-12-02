@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { tKey } from '@/i18n';
 import { cn } from '@/components/ui/cn';
+import { RadioGroup } from '@/components/ui/RadioGroup';
 import { Switch } from '@/components/ui/Switch';
 import type { VectorStyleLayer as DataStyleLayer, LabelAnchor, LabelConfig } from '@/map/types';
 import { hasZoomRange } from '@/map/zoomRange';
@@ -103,31 +104,19 @@ export function LabelPlacementControls({
         {onPoint && (
           <>
             <Row label={t('Position')}>
-              <div
-                role="radiogroup"
-                aria-label={t('Label position')}
-                className={cn('grid grid-cols-3 gap-0.5', auto && 'opacity-40')}
-              >
-                {POSITIONS.map(({ anchor, title }) => {
+              <RadioGroup
+                label={t('Label position')}
+                value={auto ? null : p.anchor}
+                disabled={auto}
+                columns={3}
+                options={POSITIONS.map(({ anchor, title }) => {
                   const on = !auto && p.anchor === anchor;
-                  return (
-                    <button
-                      key={anchor}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      aria-label={t(title)}
-                      title={t(title)}
-                      disabled={auto}
-                      onClick={() => set({ anchor })}
-                      className={cn(
-                        'flex h-6 w-6 items-center justify-center rounded border',
-                        on
-                          ? 'border-accent bg-accent'
-                          : 'border-slate-300 bg-surface hover:bg-slate-100',
-                      )}
-                    >
-                      {anchor === 'center' ? (
+                  return {
+                    value: anchor,
+                    ariaLabel: t(title),
+                    title: t(title),
+                    label:
+                      anchor === 'center' ? (
                         <span
                           className={cn(
                             'h-1.5 w-1.5 rounded-full',
@@ -138,11 +127,20 @@ export function LabelPlacementControls({
                         <span
                           className={cn('h-1 w-3 rounded-sm', on ? 'bg-surface' : 'bg-slate-300')}
                         />
-                      )}
-                    </button>
-                  );
+                      ),
+                  };
                 })}
-              </div>
+                onChange={(anchor) => set({ anchor })}
+                className={cn('grid grid-cols-3 gap-0.5', auto && 'opacity-40')}
+                itemClassName={(on) =>
+                  cn(
+                    'flex h-9 w-9 items-center justify-center rounded border md:h-6 md:w-6',
+                    on
+                      ? 'border-accent bg-accent'
+                      : 'border-slate-300 bg-surface hover:bg-slate-100',
+                  )
+                }
+              />
               <label className="flex items-center gap-1.5 text-xs text-slate-600">
                 <Switch
                   checked={auto}

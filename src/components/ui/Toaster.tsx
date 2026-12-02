@@ -17,6 +17,8 @@ export function Toaster() {
       {toasts.map((t) => (
         <ToastPrimitive.Root
           key={t.id}
+          // A toast with an action stays a little longer, so there's time to use it.
+          duration={t.action ? 8000 : undefined}
           onOpenChange={(open) => !open && dismiss(t.id)}
           className={cn(
             'rounded-md border border-l-4 border-line bg-surface px-4 py-3 shadow-lg',
@@ -28,6 +30,15 @@ export function Toaster() {
             <ToastPrimitive.Description className="mt-0.5 text-sm text-fg-muted">
               {t.description}
             </ToastPrimitive.Description>
+          )}
+          {t.action && (
+            <ToastPrimitive.Action
+              altText={t.action.altText}
+              onClick={t.action.onClick}
+              className="mt-2 inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-brand-700 ring-1 ring-inset ring-line-strong hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus md:min-h-8"
+            >
+              {t.action.label}
+            </ToastPrimitive.Action>
           )}
         </ToastPrimitive.Root>
       ))}

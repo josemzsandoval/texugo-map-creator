@@ -2,7 +2,8 @@
 import i18n from '@/i18n';
 import type { VectorStyleLayer as DataStyleLayer } from '@/map/types';
 
-import { markerOf, markerSrc } from './markers';
+import { isFontGisUrl } from './fontGis';
+import { isTinted, markerOf, markerSrc } from './markers';
 import {
   cleanBreaks,
   constantColor,
@@ -14,14 +15,17 @@ import { polygonStroke } from './stroke';
 
 export type LegendShape = 'circle' | 'line' | 'fill';
 
-/** `image`: the URL of an image point symbol (src/symbology/markers.ts). */
+/**
+ * `image`: the URL of an image point symbol (src/symbology/markers.ts); `tint`: the
+ * image is a single-colour shape drawn in `color` (font-gis icons).
+ */
 export type Legend =
-  | { kind: 'single'; shape: LegendShape; color: string; image?: string }
+  | { kind: 'single'; shape: LegendShape; color: string; image?: string; tint?: boolean }
   | {
       kind: 'classes';
       shape: LegendShape;
       field: string;
-      items: { label: string; color: string; size?: number; image?: string }[];
+      items: { label: string; color: string; size?: number; image?: string; tint?: boolean }[];
     }
   | {
       kind: 'gradient';
@@ -67,7 +71,40 @@ export function legendFor(sl: DataStyleLayer): Legend {
   const shape = sl.type;
   const r = rendererOf(sl);
   const marker = markerOf(sl);
-  if (marker) {
+  if (marker && isTinted(marker)) {
+    // Tinted icons: the renderer's colours apply to the icon.
+    const image = markerSrc(marker.url);
+    if (r.type === 'categorized') {
+      return {
+        kind: 'classes',
+        shape,
+        field: r.field,
+        items: [
+          ...r.categories.map((c) => ({
+            label: c.label || (c.value === '' ? '(empty)' : String(c.value)),
+            color: c.color,
+            image: isFontGisUrl(c.image) ? markerSrc(c.image as string) : image,
+            tint: true,
+          })),
+          { label: i18n.t('Other'), color: r.other_color, image, tint: true },
+        ],
+      };
+    }
+    if (r.type === 'graduated') {
+      if (r.mode === 'classed') {
+        return {
+          kind: 'classes',
+          shape,
+          field: r.field,
+          items: classItems(r).map((it) => ({ ...it, image, tint: true })),
+        };
+      }
+    } else {
+      const color = constantColor(sl) ?? r.color ?? '#3388ff';
+      return { kind: 'single', shape, color, image, tint: true };
+    }
+  }
+  if (marker && !isTinted(marker)) {
     // Image points: colours don't apply; categories may have their own image and
     // graduated "size by class" sizes the image.
     const image = markerSrc(marker.url);

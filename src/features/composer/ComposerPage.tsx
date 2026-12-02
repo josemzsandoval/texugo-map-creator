@@ -260,7 +260,7 @@ export function ComposerPage() {
 
       {/* Phones: the layer lists above the map; the settings panel covers both. */}
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-        <aside className="flex max-h-[40%] w-full shrink-0 flex-col gap-5 overflow-y-auto border-b border-line bg-sunken p-3 md:max-h-none md:w-80 md:border-b-0 md:border-r">
+        <aside className="flex max-h-[40%] w-full shrink-0 flex-col gap-5 overflow-y-auto [&>*]:shrink-0 border-b border-line bg-sunken p-3 md:max-h-none md:w-80 md:border-b-0 md:border-r">
           <LayerPanel onAdd={() => setAddOpen(true)} onZoomTo={onZoomTo} deckErrors={deckErrors} />
           <SceneSection />
         </aside>

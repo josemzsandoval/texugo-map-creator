@@ -1,10 +1,45 @@
 import { useTranslation } from 'react-i18next';
 
+import type { CSSProperties } from 'react';
+
 import { cn } from '@/components/ui/cn';
 import type { VectorStyleLayer as DataStyleLayer } from '@/map/types';
 
 import { legendFor, swatchLook, type LegendShape, type SwatchLook } from './legend';
 import { withAlpha } from './stroke';
+
+/** A single-colour icon (its image as a mask) painted in `color`. */
+export function TintedIcon({
+  src,
+  color,
+  size,
+  className,
+  testId,
+}: {
+  src: string;
+  color: string;
+  size: number;
+  className?: string;
+  testId?: string;
+}) {
+  const mask = `url("${src.replace(/"/g, '%22')}") center / contain no-repeat`;
+  const style: CSSProperties = {
+    width: size,
+    height: size,
+    backgroundColor: color,
+    mask,
+    WebkitMask: mask,
+  };
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('inline-block shrink-0', className)}
+      style={style}
+      data-testid={testId}
+      data-src={src}
+    />
+  );
+}
 
 export function Swatch({
   shape,
@@ -12,6 +47,7 @@ export function Swatch({
   size,
   look,
   image,
+  tint = false,
   className,
 }: {
   shape: LegendShape;
@@ -21,6 +57,8 @@ export function Swatch({
   look?: SwatchLook;
   /** An image point symbol (its URL): drawn instead of the shape. */
   image?: string;
+  /** The image is a single-colour icon drawn in `color`. */
+  tint?: boolean;
   className?: string;
 }) {
   if (image) {
@@ -30,13 +68,17 @@ export function Swatch({
         className={cn('inline-flex w-6 shrink-0 items-center justify-center', className)}
         aria-hidden="true"
       >
-        <img
-          src={image}
-          alt=""
-          className="object-contain"
-          style={{ width: d, height: d }}
-          data-testid="legend-image"
-        />
+        {tint ? (
+          <TintedIcon src={image} color={color} size={d} testId="legend-image" />
+        ) : (
+          <img
+            src={image}
+            alt=""
+            className="object-contain"
+            style={{ width: d, height: d }}
+            data-testid="legend-image"
+          />
+        )}
       </span>
     );
   }
@@ -89,7 +131,13 @@ export function LegendPreview({
   if (legend.kind === 'single') {
     return compact ? null : (
       <div className="flex items-center gap-2 text-xs text-slate-600" data-testid="legend">
-        <Swatch shape={legend.shape} color={legend.color} look={look} image={legend.image} />{' '}
+        <Swatch
+          shape={legend.shape}
+          color={legend.color}
+          look={look}
+          image={legend.image}
+          tint={legend.tint}
+        />{' '}
         {t('All features')}
       </div>
     );
@@ -122,6 +170,7 @@ export function LegendPreview({
               size={it.size}
               look={look}
               image={it.image}
+              tint={it.tint}
             />
             <span className="truncate tabular-nums">{it.label}</span>
           </li>

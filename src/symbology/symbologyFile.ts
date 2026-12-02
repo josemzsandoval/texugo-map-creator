@@ -190,6 +190,11 @@ const markerSchema = z.object({
   opacity: unit.optional(),
   rotate: z.number().min(-360).max(360).optional(),
   allow_overlap: z.boolean().optional(),
+  /** Tinted (font-gis) icons: outline; null = none. */
+  halo: z
+    .object({ color, width: z.number().min(0).max(10) })
+    .nullable()
+    .optional(),
 });
 
 export const symbologyFileSchema = z.object({

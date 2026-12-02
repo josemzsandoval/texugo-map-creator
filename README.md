@@ -26,12 +26,22 @@ Node 20+ is required.
   - GeoJSON from a URL, or a local file embedded in the document (up to 20 MB).
   - Vector tiles: PMTiles (`pmtiles://`), TileJSON, or an XYZ template with source-layer names.
   - Raster tiles: an XYZ template, or WMS. The app reads the WMS GetCapabilities and
-    builds a GetMap tile URL with `{bbox-epsg-3857}`.
+    builds a GetMap tile URL with `{bbox-epsg-3857}`. You can choose a style for each
+    WMS layer.
+- **Service legends** appear in the layer list. WMS layers use the `LegendURL` from
+  the capabilities, or `GetLegendGraphic` when there is none. ArcGIS `MapServer` and
+  `ImageServer` tile or export URLs use the REST `…/legend?f=json`.
   - OGC API Features and WFS. The app lists the collections or feature types, then
     loads one GeoJSON request with a feature limit.
-- **Symbology** (simple, graduated, categorized), image markers, polygon outlines,
+- **Symbology** (simple, graduated, categorized), point icons, image markers, polygon outlines,
   labels, a filter builder, zoom ranges and raster adjustments. Each layer's symbology
   can be exported and imported as JSON (`public/schemas/symbology-v1.schema.json`).
+  - **Point icons** come from [font-gis](https://github.com/Viglino/font-gis), by
+    Jean-Marc Viglino. The icons are licensed CC BY 4.0. They are drawn in the
+    renderer's colours, with an optional halo.
+  - The icons are vendored in `public/icons/font-gis/` by `npm run icons:font-gis`.
+  - Layers store the pinned jsDelivr address of each icon, so exported styles work in
+    any viewer.
 - **Class breaks, categories and filter counts** are worked out in the browser:
   - GeoJSON sources use all of their features.
   - Vector tiles use only the tiles currently loaded on the map.
@@ -119,6 +129,8 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
   - `<id>__outline`: polygon strokes.
   - `<id>__icon`: image markers. Image ids are `marker:<url>`; another viewer needs a
     `styleimagemissing` handler that loads the URL.
+    - font-gis icons are SDF images, added with `{sdf: true}`, so a viewer must also
+      add them as SDF. `icon-color` repeats the circle's colour expression.
 - **Layer opacity** is folded into the opacity paint as `["*", value, opacity]`. An
   image marker's circle is written as `["*", value, 0]`.
 - **deck.gl layers** live in `metadata.texugo_map_creator.deck`, bottom to top:
@@ -174,7 +186,8 @@ src/
   i18n/       i18next setup and en/es/pt strings
 public/schemas/   JSON Schemas (map document, symbology file)
 examples/         sample documents
-scripts/          build-examples.ts
+scripts/          build-examples.ts, fetch-font-gis.ts (vendors the icons)
+public/icons/font-gis/  vendored font-gis icons (CC BY 4.0) and their catalogue
 ```
 
 See [TECHNICAL.md](TECHNICAL.md) for how the parts fit together.

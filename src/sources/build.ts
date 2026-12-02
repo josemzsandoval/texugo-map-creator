@@ -11,7 +11,7 @@ import type { SourceSpecification } from 'maplibre-gl';
 import { PMTiles } from 'pmtiles';
 
 import { asCollection, fetchGeoJson } from '@/data/features';
-import { newId, type InnerLayer, type SourceInfo } from '@/document/meta';
+import { newId, type InnerLayer, type SourceInfo, type SourceLegend } from '@/document/meta';
 import type { AddableSource, NewLayer } from '@/features/composer/styleModel';
 import type { GeoCollection } from '@/map/types';
 
@@ -329,10 +329,63 @@ function serviceUrl(base: string, params: Record<string, string>): string {
   return u.href;
 }
 
+/** A WMS style of a layer, with its legend image when the service lists one. */
+export interface ServiceStyle {
+  name: string;
+  title: string;
+  /** `<LegendURL><OnlineResource xlink:href>`. */
+  legend?: string;
+}
+
 export interface ServiceLayer {
   name: string;
   title: string;
   extent?: Extent;
+  /** WMS: the layer's styles (the first is the default). */
+  styles?: ServiceStyle[];
+}
+
+/** One legend image of a WMS source (`SourceInfo.legends`). */
+export type ServiceLegend = SourceLegend;
+
+function styleOf(el: Element): ServiceStyle | null {
+  const name = childText(el, 'Name');
+  if (!name) return null;
+  const lu = [...el.children].find((c) => c.localName === 'LegendURL');
+  const res = lu && [...lu.children].find((c) => c.localName === 'OnlineResource');
+  const href =
+    res?.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ??
+    res?.getAttribute('xlink:href') ??
+    null;
+  return {
+    name,
+    title: childText(el, 'Title') || name,
+    ...(href?.trim() ? { legend: href.trim() } : {}),
+  };
+}
+
+/** A GetLegendGraphic request (most servers support it, even without LegendURL). */
+export function wmsLegendUrl(base: string, version: string, layer: string, style = ''): string {
+  return serviceUrl(base, {
+    SERVICE: 'WMS',
+    REQUEST: 'GetLegendGraphic',
+    VERSION: version.startsWith('1.3') ? '1.3.0' : '1.1.1',
+    LAYER: layer,
+    ...(style ? { STYLE: style } : {}),
+    FORMAT: 'image/png',
+    SLD_VERSION: '1.1.0',
+  });
+}
+
+/** The legend of a layer in a style: its LegendURL, or GetLegendGraphic. */
+export function serviceLegendUrl(
+  base: string,
+  version: string,
+  layer: ServiceLayer,
+  style?: string,
+): string {
+  const s = layer.styles?.find((x) => x.name === style) ?? (style ? null : layer.styles?.[0]);
+  return s?.legend ?? wmsLegendUrl(base, version, layer.name, style ?? '');
 }
 
 export interface WmsCapabilities {
@@ -362,7 +415,21 @@ export async function wmsCapabilities(url: string): Promise<WmsCapabilities> {
       const v = ['minx', 'miny', 'maxx', 'maxy'].map((k) => Number(ll.getAttribute(k)));
       if (v.every(Number.isFinite)) extent = v as Extent;
     }
-    layers.push({ name, title: childText(el, 'Title') || name, ...(extent ? { extent } : {}) });
+    // Styles are inherited from the parent layers (WMS 1.3.0 §7.2.4.6.5).
+    const styles: ServiceStyle[] = [];
+    for (let p: Element | null = el; p && p.localName === 'Layer'; p = p.parentElement) {
+      for (const c of p.children) {
+        if (c.localName !== 'Style') continue;
+        const s = styleOf(c);
+        if (s && !styles.some((x) => x.name === s.name)) styles.push(s);
+      }
+    }
+    layers.push({
+      name,
+      title: childText(el, 'Title') || name,
+      ...(extent ? { extent } : {}),
+      ...(styles.length ? { styles } : {}),
+    });
   }
   if (!layers.length) throw new SourceError('The WMS lists no named layers.');
   return { version, layers };
@@ -373,16 +440,30 @@ export function wmsSource(
   url: string,
   version: string,
   layers: ServiceLayer[],
-  opts: { title?: string; format?: string; transparent?: boolean } = {},
+  opts: {
+    title?: string;
+    format?: string;
+    transparent?: boolean;
+    /** Layer name → style name (missing = the server's default style). */
+    styles?: Record<string, string>;
+  } = {},
 ): AddableSource {
   if (!layers.length) throw new SourceError('Pick at least one layer.');
   const v13 = version.startsWith('1.3');
+  const ver = v13 ? '1.3.0' : '1.1.1';
+  const styleNames = layers.map((l) => opts.styles?.[l.name] ?? '');
+  const styles = styleNames.some(Boolean) ? styleNames.join(',') : '';
+  const legends: ServiceLegend[] = layers.map((l, i) => ({
+    layer: l.name,
+    title: l.title,
+    url: serviceLegendUrl(url, ver, l, styleNames[i] || undefined),
+  }));
   const base = serviceUrl(url, {
     SERVICE: 'WMS',
     REQUEST: 'GetMap',
     VERSION: v13 ? '1.3.0' : '1.1.1',
     LAYERS: layers.map((l) => l.name).join(','),
-    STYLES: '',
+    STYLES: styles,
     FORMAT: opts.format ?? 'image/png',
     TRANSPARENT: opts.transparent === false ? 'FALSE' : 'TRUE',
     [v13 ? 'CRS' : 'SRS']: 'EPSG:3857',
@@ -407,7 +488,12 @@ export function wmsSource(
       kind: 'wms',
       title: opts.title?.trim() || layers.map((l) => l.title).join(', '),
       url: absolute(url),
-      params: { layers: layers.map((l) => l.name).join(','), version: v13 ? '1.3.0' : '1.1.1' },
+      params: {
+        layers: layers.map((l) => l.name).join(','),
+        version: ver,
+        ...(styles ? { styles } : {}),
+      },
+      legends,
       ...(extent ? { extent } : {}),
     },
     layers: [{ type: 'raster' }],

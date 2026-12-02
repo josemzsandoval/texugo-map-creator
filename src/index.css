@@ -4,6 +4,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keyboard focus: every interactive element shows the same outline in the focus
+   colour. Components that draw their own ring (`focusRing`, src/components/ui/focus.ts)
+   turn it off with `focus-visible:outline-none`, which wins over this base rule. */
+@layer base {
+  :where(
+    a[href],
+    button,
+    summary,
+    [role='button'],
+    [role='radio'],
+    [role='tab'],
+    [role='switch'],
+    [role='menuitem'],
+    [role='separator'][tabindex],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+    outline: 2px solid rgb(var(--focus));
+    outline-offset: 2px;
+  }
+}
+
 /* Identify popup (map/IdentifyPopup.tsx): the React content fills the card edge to edge. */
 .texugo-map-creator-popup .maplibregl-popup-content {
   padding: 0;
