@@ -20,6 +20,16 @@ describe('published JSON Schema', () => {
     expect(schema.$defs.sourceInfo.properties.kind.enum).toEqual([...SOURCE_KINDS]);
     expect(schema.$defs.mapMeta.properties.schema_version.const).toBe(1);
   });
+
+  it.each(readdirSync(resolve(root, 'public/schemas')).filter((f) => f.endsWith('.schema.json')))(
+    '%s has an absolute $id that names the file',
+    (file) => {
+      const s = JSON.parse(readFileSync(resolve(root, 'public/schemas', file), 'utf8'));
+      expect(s.$id).toBe(
+        `https://raw.githubusercontent.com/josemzsandoval/texugo-map-creator/main/public/schemas/${file}`,
+      );
+    },
+  );
 });
 
 describe('examples', () => {

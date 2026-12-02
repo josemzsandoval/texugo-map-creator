@@ -248,7 +248,7 @@ describe('symbology files', () => {
 
   it('matches the published JSON Schema', () => {
     const schema = JSON.parse(
-      readFileSync(resolve(__dirname, '../../public/schemas/symbology-v1.schema.json'), 'utf8'),
+      readFileSync(resolve(__dirname, '../../public/schemas/texugo-map-creator-symbology-v1.schema.json'), 'utf8'),
     );
     expect(schema.properties.format.const).toBe(SYMBOLOGY_FORMAT);
     expect(schema.properties.version.const).toBe(SYMBOLOGY_VERSION);
