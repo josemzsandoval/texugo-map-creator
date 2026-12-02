@@ -8,8 +8,6 @@ import {
   CaretDown,
   DownloadSimple,
   FolderOpen,
-  Moon,
-  Sun,
 } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +20,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
@@ -34,10 +31,10 @@ import { AddLayerDialog } from '@/features/add-layer/AddLayerDialog';
 import { DeckLayerEditor } from '@/features/deck-editor/DeckLayerEditor';
 import { ImportDialog } from '@/features/io/ImportDialog';
 import { copyStyle, downloadStyle, exportText } from '@/features/io/exportFile';
-import { LANGUAGES, currentLanguage, setLanguage } from '@/i18n';
 import { layerExtent } from '@/map/extent';
 import { dataLayers } from '@/map/styleDoc';
-import { useTheme } from '@/theme';
+import { SettingsMenu } from '@/features/settings/SettingsMenu';
+import { routeHref } from '@/router';
 
 import { BasemapMenu } from './BasemapMenu';
 import { exportStyle, isDirty, mapTitle, useComposer } from './composerSlice';
@@ -80,14 +77,13 @@ function JsonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
 }
 
 export function ComposerPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const style = useComposer((s) => s.style);
   const selection = useComposer((s) => s.selection);
   const docVersion = useComposer((s) => s.docVersion);
   const dirty = useComposer(isDirty);
   const canUndo = useStore(useComposer.temporal, (s) => s.pastStates.length > 0);
   const canRedo = useStore(useComposer.temporal, (s) => s.futureStates.length > 0);
-  const [theme, setTheme] = useTheme();
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
@@ -159,8 +155,15 @@ export function ComposerPage() {
     <div className="flex h-dvh flex-col bg-sunken text-fg">
       <header className="flex flex-wrap items-center gap-2 border-b border-line bg-admin-nav px-3 py-2 text-admin-nav-fg">
         <div className="flex min-w-0 items-center gap-2">
-          <img src="./favicon.png" alt="" aria-hidden className="h-7 w-7 rounded" />
-          <span className="hidden font-semibold text-white sm:inline">Texugo Map Creator</span>
+          <a
+            href={routeHref('home')}
+            className="flex items-center gap-2 rounded"
+            title={t('Home')}
+            aria-label={t('Texugo Map Creator home')}
+          >
+            <img src="./logo.png" alt="" aria-hidden className="h-8 w-8" />
+            <span className="hidden font-semibold text-white sm:inline">Texugo Map Creator</span>
+          </a>
           <Input
             aria-label={t('Map title')}
             value={title}
@@ -225,36 +228,7 @@ export function ComposerPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-admin-nav-fg hover:bg-white/10"
-                aria-label={t('Settings')}
-              >
-                {theme === 'dark' ? (
-                  <Moon aria-hidden className="h-4 w-4" />
-                ) : (
-                  <Sun aria-hidden className="h-4 w-4" />
-                )}
-                <span className="uppercase">{currentLanguage()}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuLabel>{t('Theme')}</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => setTheme('light')}>{t('Light')}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setTheme('dark')}>{t('Dark')}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t('Language')}</DropdownMenuLabel>
-              {LANGUAGES.map((l) => (
-                <DropdownMenuItem key={l.value} onSelect={() => setLanguage(l.value)}>
-                  {l.label}
-                  {i18n.language === l.value ? ' ✓' : ''}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <SettingsMenu />
         </div>
       </header>
 

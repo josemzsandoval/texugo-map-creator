@@ -1,0 +1,77 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { mapTitle, useComposer } from '@/features/composer/composerSlice';
+import { dataLayers } from '@/map/styleDoc';
+import { currentRoute, routeOf } from '@/router';
+import { addTestLayer } from '@/test/layers';
+
+import { EXAMPLES, loadExample } from './examples';
+import { HomePage } from './HomePage';
+
+describe('router', () => {
+  it('maps hashes to pages', () => {
+    expect(routeOf('')).toBe('home');
+    expect(routeOf('#/')).toBe('home');
+    expect(routeOf('#/map')).toBe('map');
+    expect(routeOf('#/map/')).toBe('map');
+    expect(routeOf('#/elsewhere')).toBe('home');
+  });
+});
+
+describe('examples', () => {
+  it('every listed example is a valid document', async () => {
+    for (const ex of EXAMPLES) {
+      const style = await loadExample(ex.file);
+      expect(style.version).toBe(8);
+    }
+  });
+});
+
+describe('home page', () => {
+  beforeEach(() => {
+    window.location.hash = '#/';
+    useComposer.getState().newMap();
+  });
+
+  it('shows the logo, the title and the examples', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Texugo Map Creator' })).toBeVisible();
+    expect(screen.getByRole('img', { name: /logo/i })).toHaveAttribute('src', './logo.png');
+    for (const ex of EXAMPLES) expect(screen.getByText(ex.title)).toBeInTheDocument();
+    // An empty map is no draft worth continuing.
+    expect(screen.queryByTestId('home-draft')).toBeNull();
+  });
+
+  it('starts a new map in the editor', async () => {
+    render(<HomePage />);
+    await userEvent.click(screen.getByTestId('home-new'));
+    expect(currentRoute()).toBe('map');
+  });
+
+  it('offers the draft and asks before replacing it', async () => {
+    addTestLayer({ id: 'parks', title: 'Parks', geom_type: 'Polygon' });
+    useComposer.getState().setTitle('My parks');
+    render(<HomePage />);
+
+    expect(screen.getByTestId('home-draft')).toHaveTextContent('My parks, 1 layer');
+
+    await userEvent.click(screen.getByTestId('home-new'));
+    expect(await screen.findByText('Start a new map?')).toBeVisible();
+    expect(dataLayers(useComposer.getState().style)).toHaveLength(1);
+    expect(currentRoute()).toBe('home');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText('Start a new map?')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Continue editing' }));
+    expect(currentRoute()).toBe('map');
+  });
+
+  it('opens an example in the editor', async () => {
+    render(<HomePage />);
+    await userEvent.click(screen.getByRole('button', { name: /World cities/ }));
+    await waitFor(() => expect(currentRoute()).toBe('map'));
+    expect(mapTitle(useComposer.getState().style)).toBe('World cities');
+  });
+});

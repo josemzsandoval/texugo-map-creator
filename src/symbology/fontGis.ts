@@ -18,6 +18,8 @@ export const FONT_GIS_LOCAL_DIR = 'icons/font-gis/';
 export const FONT_GIS_CATALOGUE = 'font-gis.json';
 export const FONT_GIS_ATTRIBUTION = 'Icons: font-gis by Jean-Marc Viglino (CC BY 4.0)';
 export const FONT_GIS_HOME = 'https://github.com/Viglino/font-gis';
+export const FONT_GIS_COPYRIGHT = 'Copyright (c) 2021 Jean-Marc Viglino';
+export const FONT_GIS_LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';
 
 /** One icon of the catalogue. */
 export interface FontGisIcon {
