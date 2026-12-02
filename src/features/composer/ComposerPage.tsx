@@ -34,7 +34,7 @@ import { copyStyle, downloadStyle, exportText } from '@/features/io/exportFile';
 import { layerExtent } from '@/map/extent';
 import { dataLayers } from '@/map/styleDoc';
 import { SettingsMenu } from '@/features/settings/SettingsMenu';
-import { routeHref } from '@/router';
+import { navigate, routeHref } from '@/router';
 
 import { BasemapMenu } from './BasemapMenu';
 import { exportStyle, isDirty, mapTitle, useComposer } from './composerSlice';
@@ -225,6 +225,9 @@ export function ComposerPage() {
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => window.open(SCHEMA_URL, '_blank', 'noopener')}>
                 {t('JSON Schema')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => navigate('docs')}>
+                {t('Documentation')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

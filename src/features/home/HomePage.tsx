@@ -3,6 +3,7 @@
  * the draft kept in this browser, a map file, or one of the examples.
  */
 import {
+  BookOpen,
   CloudArrowDown,
   DownloadSimple,
   FolderOpen,
@@ -25,12 +26,14 @@ import { isDirty, mapTitle, useComposer } from '@/features/composer/composerSlic
 import { ImportDialog } from '@/features/io/ImportDialog';
 import { SettingsMenu } from '@/features/settings/SettingsMenu';
 import { dataLayers } from '@/map/styleDoc';
-import { navigate } from '@/router';
+import { navigate, routeHref } from '@/router';
 import { FONT_GIS_HOME, FONT_GIS_LICENSE_URL } from '@/symbology/fontGis';
 
 import { EXAMPLES, loadExample, type Example } from './examples';
 
-export const REPO_URL = 'https://github.com/josemzsandoval/texugo-map-creator';
+export const AUTHOR_GITHUB = 'josemzsandoval';
+export const AUTHOR_URL = `https://github.com/${AUTHOR_GITHUB}`;
+export const REPO_URL = `${AUTHOR_URL}/texugo-map-creator`;
 
 // --- the hero's map sheet: contour lines around a summit, over a graticule -----------
 
@@ -153,6 +156,17 @@ export function HomePage() {
         <MapSheet />
         <div className="relative mx-auto max-w-6xl px-5 pb-14 pt-4 sm:px-8 sm:pb-20">
           <nav className="flex items-center justify-end gap-1" aria-label={t('Site')}>
+            <Button
+              asChild
+              size="sm"
+              variant="ghost"
+              className="!text-admin-nav-fg hover:!bg-white/10"
+            >
+              <a href={routeHref('docs')} data-testid="home-docs">
+                <BookOpen aria-hidden className="h-4 w-4" />
+                {t('Documentation')}
+              </a>
+            </Button>
             <Button
               asChild
               size="sm"
@@ -324,11 +338,15 @@ export function HomePage() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-6xl space-y-2 px-5 py-6 text-xs text-fg-subtle sm:px-8">
+        <div className="mx-auto max-w-6xl space-y-2 px-5 py-6 text-center text-xs text-fg-subtle sm:px-8">
           <p>
             {t('Texugo Map Creator is free software under the GNU GPL, version 3 or later.')}{' '}
             <a href={REPO_URL} target="_blank" rel="noreferrer" className="underline hover:text-fg">
               {t('Source code')}
+            </a>{' '}
+            ·{' '}
+            <a href={routeHref('docs')} className="underline hover:text-fg">
+              {t('Documentation')}
             </a>
           </p>
           <p>
@@ -351,6 +369,19 @@ export function HomePage() {
               CC BY 4.0
             </a>
             . {t('Basemaps and services are credited on the map.')}
+          </p>
+          <p>
+            {t('Made by')}{' '}
+            <a
+              href={AUTHOR_URL}
+              target="_blank"
+              rel="noreferrer author"
+              className="inline-flex items-center gap-1 align-bottom underline hover:text-fg"
+              data-testid="home-author"
+            >
+              <GithubLogo aria-hidden className="h-3.5 w-3.5" />
+              {AUTHOR_GITHUB}
+            </a>
           </p>
         </div>
       </footer>

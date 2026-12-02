@@ -1,15 +1,19 @@
 /**
- * Two pages, chosen by the URL hash: the home page (`#/` or no hash) and the map
- * editor (`#/map`). A hash works on any static host and keeps the editor open on reload.
+ * Three pages, chosen by the URL hash: the home page (`#/` or no hash), the map editor
+ * (`#/map`) and the documentation (`#/docs`). A hash works on any static host and keeps
+ * the page open on reload.
  */
 import { useSyncExternalStore } from 'react';
 
-export type Route = 'home' | 'map';
+export type Route = 'home' | 'map' | 'docs';
 
-const HASH: Record<Route, string> = { home: '#/', map: '#/map' };
+const HASH: Record<Route, string> = { home: '#/', map: '#/map', docs: '#/docs' };
 
 export function routeOf(hash: string): Route {
-  return hash.replace(/\/+$/, '') === '#/map' ? 'map' : 'home';
+  const h = hash.replace(/\/+$/, '');
+  if (h === '#/map') return 'map';
+  if (h === '#/docs' || h.startsWith('#/docs/')) return 'docs';
+  return 'home';
 }
 
 export function currentRoute(): Route {

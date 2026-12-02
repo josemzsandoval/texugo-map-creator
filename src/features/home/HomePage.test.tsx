@@ -16,6 +16,10 @@ describe('router', () => {
     expect(routeOf('#/')).toBe('home');
     expect(routeOf('#/map')).toBe('map');
     expect(routeOf('#/map/')).toBe('map');
+    expect(routeOf('#/docs')).toBe('docs');
+    expect(routeOf('#/docs/')).toBe('docs');
+    expect(routeOf('#/docs/schemas')).toBe('docs');
+    expect(routeOf('#/docsx')).toBe('home');
     expect(routeOf('#/elsewhere')).toBe('home');
   });
 });
@@ -66,6 +70,15 @@ describe('home page', () => {
     await waitFor(() => expect(screen.queryByText('Start a new map?')).toBeNull());
     await userEvent.click(screen.getByRole('button', { name: 'Continue editing' }));
     expect(currentRoute()).toBe('map');
+  });
+
+  it('links to the documentation', () => {
+    render(<HomePage />);
+    expect(screen.getByTestId('home-docs')).toHaveAttribute('href', '#/docs');
+    expect(screen.getByTestId('home-author')).toHaveAttribute(
+      'href',
+      'https://github.com/josemzsandoval',
+    );
   });
 
   it('opens an example in the editor', async () => {

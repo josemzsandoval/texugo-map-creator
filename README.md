@@ -102,6 +102,9 @@ You need Node 20 or later.
 - **Home page** (`#/`): start a new map, continue the draft kept in this browser, open
   a file, or start from one of the examples. The editor is at `#/map` and loads
   MapLibre and deck.gl only when it opens.
+- **Documentation page** (`#/docs`): what the app does, the map document and its JSON
+  Schemas, how to open a map here, and how to use the exported style in another MapLibre
+  viewer. Linked from the home page and the editor's Export menu.
 - The interface is in English, Spanish and Portuguese, with light and dark themes.
 
 ## The document
@@ -222,6 +225,7 @@ src/
   sources/    URL / file / service → MapLibre source (+ capabilities parsing)
   features/
     home/        home page: new map, draft, open, examples
+    docs/        the documentation page (#/docs) and its checked examples
     composer/    page, store (zustand + zundo), live map sync, layer and style panels
     add-layer/   the add-layer dialog
     deck-editor/ deck.gl layer list and editor
