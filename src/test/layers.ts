@@ -20,7 +20,10 @@ export function defaultStyleLayer(l: {
     type: typeOf(l.geom_type),
     color: '#3cb44b',
   }) as VectorStyleLayer;
-  return { ...sl, metadata: { map_creator: { ...sl.metadata.map_creator, layer_id: l.id } } };
+  return {
+    ...sl,
+    metadata: { texugo_map_creator: { ...sl.metadata.texugo_map_creator, layer_id: l.id } },
+  };
 }
 
 /** Add an (empty) GeoJSON source with one layer to the store. Returns the style layer id. */

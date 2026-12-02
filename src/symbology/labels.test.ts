@@ -11,7 +11,7 @@ const layer = (type: 'circle' | 'line' | 'fill') =>
     type,
     source: 'lyr_a',
     paint: {},
-    metadata: { map_creator: { layer_id: 'a' } },
+    metadata: { texugo_map_creator: { layer_id: 'a' } },
   }) as unknown as DataStyleLayer;
 
 const layoutOf = (type: 'circle' | 'line' | 'fill', extra: Partial<LabelConfig> = {}) => {

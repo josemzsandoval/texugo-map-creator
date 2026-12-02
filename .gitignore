@@ -41,3 +41,7 @@ desktop.ini
 # Local tooling
 .claude/settings.local.json
 graphify-out
+
+# Claude Code skills (installed locally via `npx skills`)
+.claude/skills/
+skills-lock.json

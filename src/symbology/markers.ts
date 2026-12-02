@@ -1,5 +1,5 @@
 /**
- * Image point symbols ("markers"): `metadata.map_creator.marker` on a circle
+ * Image point symbols ("markers"): `metadata.texugo_map_creator.marker` on a circle
  * layer. The circle layer stays (it carries the renderer, filter and picking) but is
  * drawn transparent; the engines draw the image instead:
  *
@@ -39,14 +39,14 @@ export function iconId(styleLayerId: string): string {
 
 /** The layer's image symbol, or null (circles; also for non-point layers). */
 export function markerOf(sl: DataStyleLayer): PointMarker | null {
-  const m = sl.metadata.map_creator.marker;
+  const m = sl.metadata.texugo_map_creator.marker;
   return sl.type === 'circle' && m && typeof m.url === 'string' && m.url ? m : null;
 }
 
 export function withMarker(sl: DataStyleLayer, marker: PointMarker | null): DataStyleLayer {
-  const map_creator = { ...sl.metadata.map_creator, marker };
-  if (!marker) delete (map_creator as { marker?: unknown }).marker;
-  return { ...sl, metadata: { ...sl.metadata, map_creator } } as DataStyleLayer;
+  const texugo_map_creator = { ...sl.metadata.texugo_map_creator, marker };
+  if (!marker) delete (texugo_map_creator as { marker?: unknown }).marker;
+  return { ...sl, metadata: { ...sl.metadata, texugo_map_creator } } as DataStyleLayer;
 }
 
 /** Where the browser loads an image (the URL itself). */

@@ -5,6 +5,7 @@
 import { tKey } from '@/i18n';
 
 import type { AccessorKind } from './accessors';
+import { POLYGON_PLACEMENTS } from './labelPoint';
 import type { DeckLayerType } from './types';
 
 export interface PropDef {
@@ -18,6 +19,10 @@ export interface PropDef {
   max?: number;
   step?: number;
   options?: readonly string[];
+  /** A text picked from the layer's columns by default (ƒ to edit the expression). */
+  columnList?: boolean;
+  /** Display names of `options` (else the value is shown). */
+  optionLabels?: Readonly<Record<string, string>>;
   /** Shown in the editor's "more" section. */
   advanced?: boolean;
 }
@@ -32,6 +37,21 @@ export interface LayerTypeDef {
   /** Props always passed (units etc.), not editable. */
   fixed?: Record<string, unknown>;
 }
+
+/** Fonts every browser can draw for TextLayer (canvas fonts: system font stacks). */
+export const FONTS: Readonly<Record<string, string>> = {
+  'Helvetica, Arial, sans-serif': 'Helvetica / Arial',
+  'system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif': 'System UI',
+  'Verdana, Geneva, sans-serif': 'Verdana',
+  'Tahoma, Geneva, sans-serif': 'Tahoma',
+  '"Trebuchet MS", Helvetica, sans-serif': 'Trebuchet MS',
+  'Impact, "Arial Black", sans-serif': 'Impact',
+  'Georgia, serif': 'Georgia',
+  '"Times New Roman", Times, serif': 'Times New Roman',
+  '"Palatino Linotype", Palatino, "Book Antiqua", serif': 'Palatino',
+  '"Courier New", Courier, monospace': 'Courier New',
+  'Consolas, Menlo, Monaco, monospace': 'Consolas / Menlo',
+};
 
 const color = (key: string, label: string, advanced = false): PropDef => ({
   key,
@@ -126,7 +146,19 @@ export const LAYER_TYPES: Record<DeckLayerType, LayerTypeDef> = {
     description: tKey('Labels drawn by deck.gl, with any font and an outline or background.'),
     geometry: 'any',
     props: [
-      { key: 'getText', label: tKey('Text'), kind: 'string', accessor: true },
+      { key: 'getText', label: tKey('Text'), kind: 'string', accessor: true, columnList: true },
+      {
+        key: 'polygonPlacement',
+        label: tKey('Polygon labels'),
+        kind: 'string',
+        options: POLYGON_PLACEMENTS,
+        optionLabels: {
+          inside: tKey('Inside (visual centre)'),
+          centroid: tKey('Centroid'),
+          bbox: tKey('Bounding box centre'),
+        },
+      },
+      bool('fitInside', tKey('Only labels that fit inside the polygon')),
       position(),
       num('getSize', tKey('Size (px)'), { accessor: true, min: 4, max: 96 }),
       color('getColor', tKey('Colour')),
@@ -145,7 +177,14 @@ export const LAYER_TYPES: Record<DeckLayerType, LayerTypeDef> = {
         accessor: true,
         options: ['top', 'center', 'bottom'],
       },
-      { key: 'fontFamily', label: tKey('Font'), kind: 'string', advanced: true },
+      {
+        key: 'fontFamily',
+        label: tKey('Font'),
+        kind: 'string',
+        options: Object.keys(FONTS),
+        optionLabels: FONTS,
+        advanced: true,
+      },
       {
         key: 'fontWeight',
         label: tKey('Font weight'),
@@ -161,6 +200,8 @@ export const LAYER_TYPES: Record<DeckLayerType, LayerTypeDef> = {
     ],
     defaults: {
       getText: ['to-string', ['coalesce', ['get', 'name'], '']],
+      polygonPlacement: 'inside',
+      fitInside: false,
       getSize: 14,
       getColor: '#243044',
       getAngle: 0,

@@ -98,7 +98,7 @@ export function ImportDialog({
     >
       <DialogContent
         title={t('Open a map')}
-        description={t('A map creator file or any MapLibre style JSON (version 8).')}
+        description={t('A Texugo Map Creator file or any MapLibre style JSON (version 8).')}
         className="max-w-xl"
       >
         <div className="space-y-3">

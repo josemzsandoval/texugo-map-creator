@@ -1,5 +1,5 @@
 /**
- * deck.gl layers stored in the map document (`metadata.map_creator.deck`). They are
+ * deck.gl layers stored in the map document (`metadata.texugo_map_creator.deck`). They are
  * declarative: accessors are constants or MapLibre expressions evaluated per feature,
  * so the JSON never holds code.
  */
@@ -42,4 +42,33 @@ export interface DeckLayerSpec {
   filter?: unknown;
   /** deck.gl props: constants, colours ('#rrggbb' or [r,g,b,a]) or expressions. */
   props: Record<string, DeckValue>;
+  /**
+   * Symbology (like QGIS's "Categorized"): one colour per value of a column. It
+   * drives the layer's main colour props when drawn; none = single symbol.
+   */
+  style?: DeckCategorized;
+}
+
+export type DeckCategoryValue = string | number | boolean;
+
+/** One value of the column: its colour, legend label and whether it is drawn. */
+export interface DeckCategory {
+  value: DeckCategoryValue;
+  /** '#rrggbb' */
+  color: string;
+  /** Legend text (default: the value). */
+  label?: string;
+  /** Unticked categories are not drawn. Default true. */
+  visible?: boolean;
+}
+
+export interface DeckCategorized {
+  type: 'categorized';
+  /** The column whose values pick the colour. */
+  field: string;
+  /** The colour ramp the categories were coloured from. */
+  ramp: string;
+  categories: DeckCategory[];
+  /** "All other values": features whose value has no category. */
+  other: { color: string; visible: boolean };
 }

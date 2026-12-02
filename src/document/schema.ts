@@ -1,6 +1,6 @@
 /**
- * zod schemas for the map creator's part of the document (`metadata.map_creator`).
- * Kept in step with public/schemas/map-creator-v1.schema.json; the MapLibre part is
+ * zod schemas for Texugo Map Creator's part of the document (`metadata.texugo_map_creator`).
+ * Kept in step with public/schemas/texugo-map-creator-v1.schema.json; the MapLibre part is
  * checked by the style spec's own validator (src/document/validate.ts).
  */
 import { z } from 'zod';
@@ -24,6 +24,25 @@ export const sourceInfoSchema = z
   })
   .passthrough();
 
+const deckCategorizedSchema = z
+  .object({
+    type: z.literal('categorized'),
+    field: z.string(),
+    ramp: z.string(),
+    categories: z.array(
+      z
+        .object({
+          value: z.union([z.string(), z.number(), z.boolean()]),
+          color: z.string(),
+          label: z.string().optional(),
+          visible: z.boolean().optional(),
+        })
+        .passthrough(),
+    ),
+    other: z.object({ color: z.string(), visible: z.boolean() }).passthrough(),
+  })
+  .passthrough();
+
 export const deckLayerSchema = z
   .object({
     id: z.string().min(1),
@@ -38,6 +57,7 @@ export const deckLayerSchema = z
     maxzoom: z.number().min(0).max(24).optional(),
     filter: z.unknown().optional(),
     props: z.record(z.unknown()),
+    style: deckCategorizedSchema.optional(),
   })
   .passthrough()
   .refine((d) => !!d.source || !!d.data, { message: 'needs a "source" or a "data" URL' });

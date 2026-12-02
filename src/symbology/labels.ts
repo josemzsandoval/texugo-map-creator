@@ -1,5 +1,5 @@
 /**
- * Optional labels. The source of truth is `metadata.map_creator.label` on the data
+ * Optional labels. The source of truth is `metadata.texugo_map_creator.label` on the data
  * layer; the exported style also carries a derived `<id>__label` symbol layer (right
  * above the data layer) and `glyphs` (src/document/compile.ts).
  */
@@ -36,14 +36,14 @@ export function labelId(styleLayerId: string): string {
 }
 
 export function labelOf(sl: DataStyleLayer): LabelConfig | null {
-  const l = sl.metadata.map_creator.label;
+  const l = sl.metadata.texugo_map_creator.label;
   return l && typeof l.field === 'string' && l.field ? l : null;
 }
 
 export function withLabel(sl: DataStyleLayer, label: LabelConfig | null): DataStyleLayer {
-  const map_creator = { ...sl.metadata.map_creator, label };
-  if (!label) delete (map_creator as { label?: unknown }).label;
-  return { ...sl, metadata: { ...sl.metadata, map_creator } } as DataStyleLayer;
+  const texugo_map_creator = { ...sl.metadata.texugo_map_creator, label };
+  if (!label) delete (texugo_map_creator as { label?: unknown }).label;
+  return { ...sl, metadata: { ...sl.metadata, texugo_map_creator } } as DataStyleLayer;
 }
 
 type Geometry = DataStyleLayer['type'];

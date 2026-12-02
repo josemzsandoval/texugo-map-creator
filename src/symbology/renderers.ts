@@ -1,5 +1,5 @@
 /**
- * Renderers (stored in `metadata.map_creator.renderer`) → MapLibre paint expressions.
+ * Renderers (stored in `metadata.texugo_map_creator.renderer`) → MapLibre paint expressions.
  * Pure functions; both engines draw from the resulting paint (styleToDeck
  * evaluates the same expressions with the style-spec engine).
  */
@@ -39,7 +39,7 @@ export interface Category {
   value: CategoryValue;
   color: string;
   label?: string | null;
-  /** Image points (metadata.map_creator.marker): this category's own image URL. */
+  /** Image points (metadata.texugo_map_creator.marker): this category's own image URL. */
   image?: string | null;
 }
 
@@ -150,7 +150,7 @@ export function rendererColor(r: Renderer, fallback: string): unknown {
 }
 
 export function rendererOf(sl: DataStyleLayer): Renderer {
-  const r = sl.metadata.map_creator.renderer as Renderer | null | undefined;
+  const r = sl.metadata.texugo_map_creator.renderer as Renderer | null | undefined;
   return r && (r.type === 'graduated' || r.type === 'categorized' || r.type === 'simple')
     ? r
     : { type: 'simple' };
@@ -186,12 +186,12 @@ export function applyRenderer(
     const base = opts.baseSize ?? (typeof current === 'number' ? current : 4);
     paint['circle-radius'] = r.type === 'graduated' && r.size ? graduatedSize(r, base) : base;
   }
-  const map_creator = {
-    ...sl.metadata.map_creator,
+  const texugo_map_creator = {
+    ...sl.metadata.texugo_map_creator,
     renderer: r as unknown as Record<string, unknown>,
   };
-  delete (map_creator as { needs_review?: boolean }).needs_review;
-  return { ...sl, paint, metadata: { ...sl.metadata, map_creator } } as DataStyleLayer;
+  delete (texugo_map_creator as { needs_review?: boolean }).needs_review;
+  return { ...sl, paint, metadata: { ...sl.metadata, texugo_map_creator } } as DataStyleLayer;
 }
 
 /** Merge constant paint values (size, stroke, opacity…). */

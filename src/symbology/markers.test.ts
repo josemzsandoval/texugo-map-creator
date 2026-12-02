@@ -70,7 +70,7 @@ describe('image point symbols', () => {
     );
     expect(markerOf(line)).toBeNull();
     expect(markerOf(withMarker(points(), null))).toBeNull();
-    expect(withMarker(points(), null).metadata.map_creator).not.toHaveProperty('marker');
+    expect(withMarker(points(), null).metadata.texugo_map_creator).not.toHaveProperty('marker');
   });
 
   it('draws one image at the marker size', () => {

@@ -10,7 +10,7 @@
       "type": "string"
     },
     "format": {
-      "const": "map-creator/symbology"
+      "const": "texugo-map-creator/symbology"
     },
     "version": {
       "const": 1

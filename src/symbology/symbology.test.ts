@@ -24,7 +24,11 @@ function layer(type: 'circle' | 'line' | 'fill' = 'circle'): DataStyleLayer {
     source: 'lyr_9c170a8d',
     paint: { [`${type}-color`]: '#e6194b', ...(type === 'circle' ? { 'circle-radius': 4 } : {}) },
     metadata: {
-      map_creator: { layer_id: '9c170a8d', renderer: { type: 'simple' }, needs_review: true },
+      texugo_map_creator: {
+        layer_id: '9c170a8d',
+        renderer: { type: 'simple' },
+        needs_review: true,
+      },
     },
   } as DataStyleLayer;
 }
@@ -219,7 +223,7 @@ describe('applyRenderer', () => {
       ]) {
         const out = applyRenderer(layer(type), r);
         expect(rendererOf(out).type).toBe(r.type);
-        expect(out.metadata.map_creator.needs_review).toBeUndefined();
+        expect(out.metadata.texugo_map_creator.needs_review).toBeUndefined();
         const style = {
           version: 8 as const,
           sources: {

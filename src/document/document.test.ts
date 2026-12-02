@@ -109,7 +109,7 @@ describe('validateDocument', () => {
     const bad = {
       ...out,
       metadata: {
-        map_creator: {
+        texugo_map_creator: {
           ...meta,
           deck: [{ id: 'dk_x', type: 'NoSuchLayer', source: 'src_pts', props: {} }],
         },
@@ -119,7 +119,7 @@ describe('validateDocument', () => {
     const missing = {
       ...out,
       metadata: {
-        map_creator: {
+        texugo_map_creator: {
           ...meta,
           deck: [{ id: 'dk_x', type: 'TextLayer', source: 'gone', props: {} }],
         },
@@ -147,7 +147,7 @@ describe('validateDocument', () => {
     expect(r.warnings.length).toBeGreaterThan(0);
     const layers = dataLayers(r.style!);
     expect(layers.map((l) => l.id)).toEqual(['p', 'roads']);
-    expect(layers[1]!.metadata.map_creator.source_layer).toBe('roads');
+    expect(layers[1]!.metadata.texugo_map_creator.source_layer).toBe('roads');
     const meta = mapMetaOf(r.style!);
     expect(meta.title).toBe('Plain');
     expect(meta.sources?.tiles?.kind).toBe('pmtiles');

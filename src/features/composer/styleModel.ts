@@ -143,12 +143,12 @@ export function addSource(
 
 /** True for style layers drawing an inner layer of a vector tile source. */
 export function isTilesetMember(l: DataStyleLayer): boolean {
-  return typeof l.metadata.map_creator.source_layer === 'string';
+  return typeof l.metadata.texugo_map_creator.source_layer === 'string';
 }
 
 /** The data layers that draw `sourceId`, bottom → top. */
 export function groupOf(style: StyleSpecification, sourceId: string): DataStyleLayer[] {
-  return dataLayers(style).filter((l) => l.metadata.map_creator.layer_id === sourceId);
+  return dataLayers(style).filter((l) => l.metadata.texugo_map_creator.layer_id === sourceId);
 }
 
 /** Add another style layer for a source, above the group's top layer. */
@@ -273,23 +273,23 @@ export function withVisibility(l: DataStyleLayer, visible: boolean): DataStyleLa
 }
 
 /**
- * The whole layer's opacity (`metadata.map_creator.opacity`, default 1): compileStyle
+ * The whole layer's opacity (`metadata.texugo_map_creator.opacity`, default 1): compileStyle
  * multiplies it over everything the layer draws, so it doesn't touch the
  * symbology's own fill/stroke opacities.
  */
 export function getOpacity(l: DataStyleLayer): number {
-  const v = l.metadata.map_creator.opacity;
+  const v = l.metadata.texugo_map_creator.opacity;
   return typeof v === 'number' ? v : 1;
 }
 
 export function withOpacity(l: DataStyleLayer, opacity: number): DataStyleLayer {
   const o = Math.round(Math.min(1, Math.max(0, opacity)) * 100) / 100;
   if (getOpacity(l) === o) return l;
-  const map_creator =
+  const texugo_map_creator =
     o === 1
-      ? omitKey(l.metadata.map_creator, 'opacity')
-      : { ...l.metadata.map_creator, opacity: o };
-  return { ...l, metadata: { ...l.metadata, map_creator } } as DataStyleLayer;
+      ? omitKey(l.metadata.texugo_map_creator, 'opacity')
+      : { ...l.metadata.texugo_map_creator, opacity: o };
+  return { ...l, metadata: { ...l.metadata, texugo_map_creator } } as DataStyleLayer;
 }
 
 // --- map-level settings -------------------------------------------------------------
@@ -346,6 +346,18 @@ export function addDeckLayer(style: StyleSpecification, spec: DeckLayerSpec): St
   return withDeck(style, (d) => [...d, spec]);
 }
 
+/** Add a deck layer just above `refId` in deck[] (on top if `refId` is gone). */
+export function insertDeckLayerAbove(
+  style: StyleSpecification,
+  refId: string,
+  spec: DeckLayerSpec,
+): StyleSpecification {
+  return withDeck(style, (d) => {
+    const at = d.findIndex((x) => x.id === refId);
+    return at < 0 ? [...d, spec] : [...d.slice(0, at + 1), spec, ...d.slice(at + 1)];
+  });
+}
+
 export function updateDeckLayer(
   style: StyleSpecification,
   id: string,
@@ -379,14 +391,16 @@ export function addDeckSource(
   }));
 }
 
-export function moveDeckLayer(style: StyleSpecification, from: number, to: number) {
-  return withDeck(style, (d) => {
-    if (from < 0 || from >= d.length || to < 0 || to >= d.length || from === to) return d;
-    const next = [...d];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved as DeckLayerSpec);
-    return next;
-  });
+/**
+ * Restack the map in one step: data layers in this order (bottom → top) and the
+ * deck.gl layers replaced by `deck` (same layers, new order and `beforeId`s).
+ */
+export function applyStack(
+  style: StyleSpecification,
+  dataIds: string[],
+  deck: DeckLayerSpec[],
+): StyleSpecification {
+  return withDeck(reorderDataLayers(style, dataIds), () => deck);
 }
 
 /** Turn a title into a file-name-safe slug. */

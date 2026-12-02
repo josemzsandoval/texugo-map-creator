@@ -1,4 +1,4 @@
-# Map Creator
+# Texugo Map Creator
 
 A browser-only map composer. Add data, style it, add deck.gl overlays, and export the
 map as a **MapLibre style JSON** (style spec v8). The exported file opens again in the
@@ -50,8 +50,8 @@ Node 20+ is required.
 
 ## The document
 
-The document is a plain MapLibre style. Everything the map creator adds sits under
-`metadata.map_creator`:
+The document is a plain MapLibre style. Everything Texugo Map Creator adds sits under
+`metadata.texugo_map_creator`:
 
 ```jsonc
 {
@@ -76,7 +76,7 @@ The document is a plain MapLibre style. Everything the map creator adds sits und
       "source": "src_cities",
       "paint": { "circle-color": ["step", ["get", "population"], "#ffffb2", 3150000, "#fecc5c"] },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_cities",
           "renderer": { "type": "graduated" },
           "label": { "field": "name" },
@@ -87,11 +87,11 @@ The document is a plain MapLibre style. Everything the map creator adds sits und
       "id": "lyr_6d5996ce__label",
       "type": "symbol",
       "source": "src_cities",
-      "metadata": { "map_creator": { "derived": true } },
+      "metadata": { "texugo_map_creator": { "derived": true } },
     },
   ],
   "metadata": {
-    "map_creator": {
+    "texugo_map_creator": {
       "schema_version": 1,
       "title": "World cities",
       "sources": { "src_cities": { "kind": "geojson-file", "title": "Cities" } },
@@ -109,7 +109,7 @@ The document is a plain MapLibre style. Everything the map creator adds sits und
 }
 ```
 
-- **Managed layers** carry `metadata.map_creator`: `layer_id` (their source),
+- **Managed layers** carry `metadata.texugo_map_creator`: `layer_id` (their source),
   renderer, filter rules, label, stroke, marker and opacity. Their `paint` and `filter`
   are always the source of truth for drawing.
 - **Derived layers** are rebuilt from that metadata on export and tagged
@@ -121,7 +121,7 @@ The document is a plain MapLibre style. Everything the map creator adds sits und
     `styleimagemissing` handler that loads the URL.
 - **Layer opacity** is folded into the opacity paint as `["*", value, opacity]`. An
   image marker's circle is written as `["*", value, 0]`.
-- **deck.gl layers** live in `metadata.map_creator.deck`, bottom to top:
+- **deck.gl layers** live in `metadata.texugo_map_creator.deck`, bottom to top:
   - `type`: one of the nine layer classes above.
   - `source` (a GeoJSON source of the style) or `data` (a GeoJSON URL).
   - `beforeId`, `visible`, `opacity`, `minzoom`/`maxzoom`, and an optional `filter`
@@ -135,7 +135,7 @@ The document is a plain MapLibre style. Everything the map creator adds sits und
   Other MapLibre viewers ignore this metadata. They draw the style without the deck.gl
   layers.
 
-- **The JSON Schema** is in `public/schemas/map-creator-v1.schema.json`. The app
+- **The JSON Schema** is in `public/schemas/texugo-map-creator-v1.schema.json`. The app
   checks a document in three steps when opening it:
   1. `validateStyleMin` from the MapLibre style spec.
   2. zod schemas that match the JSON Schema.

@@ -3,7 +3,7 @@
  * plus the camera and UI selection (not part of the undo history).
  *
  * Title, description, source details and deck.gl layers live in the document's
- * `metadata.map_creator`, so they are undoable and travel with the exported file.
+ * `metadata.texugo_map_creator`, so they are undoable and travel with the exported file.
  * The working draft is kept in this browser (localStorage) between visits.
  */
 import type { SourceSpecification, StyleSpecification } from 'maplibre-gl';
@@ -12,6 +12,7 @@ import { create } from 'zustand';
 
 import { compileStyle, decompileStyle } from '@/document/compile';
 import { META_KEY, SCHEMA_VERSION, mapMetaOf, withMapMeta } from '@/document/meta';
+import { textLayerFrom } from '@/deck/defaults';
 import type { DeckLayerSpec } from '@/deck/types';
 import { withGlobe } from '@/map/scene';
 import { dataLayers } from '@/map/styleDoc';
@@ -22,9 +23,10 @@ import {
   addDeckSource,
   addInnerLayer,
   addSource,
+  applyStack,
   groupOf,
+  insertDeckLayerAbove,
   moveDataLayer,
-  moveDeckLayer,
   newMapStyle,
   omitKey,
   removeDeckLayer,
@@ -98,9 +100,12 @@ export interface ComposerState {
     source?: { id: string; spec: SourceSpecification; info: SourceInfo },
   ) => void;
   updateDeckLayer: (id: string, fn: (d: DeckLayerSpec) => DeckLayerSpec) => void;
+  /** A TextLayer labelling deck layer `id` (text from `field`), just above it. Selected. */
+  addDeckTextLayer: (id: string, field?: string) => string | null;
   removeDeckLayer: (id: string) => void;
   /** Positions in the deck list, bottom = 0. */
-  moveDeckLayer: (from: number, to: number) => void;
+  /** Restack data and deck.gl layers together (one undo step). */
+  reorderStack: (dataIdsBottomToTop: string[], deck: DeckLayerSpec[]) => void;
 }
 
 /** What makes the map "changed": the document without the camera. */
@@ -152,7 +157,7 @@ export function mapTitle(style: StyleSpecification): string {
 
 // --- the draft in this browser ---------------------------------------------------------
 
-const DRAFT_KEY = 'map-creator.draft';
+const DRAFT_KEY = 'texugo-map-creator.draft';
 
 function loadDraft(): { style: StyleSpecification; savedKey: string | null } | null {
   try {
@@ -312,12 +317,22 @@ export const useComposer = create<ComposerState>()(
           return { style: addDeckLayer(base, spec), selection: { kind: 'deck', id: spec.id } };
         }),
       updateDeckLayer: (id, fn) => set((s) => ({ style: updateDeckLayer(s.style, id, fn) })),
+      addDeckTextLayer: (id, field) => {
+        const from = mapMetaOf(get().style).deck?.find((d) => d.id === id);
+        if (!from) return null;
+        const spec = textLayerFrom(from, field);
+        set((s) => ({
+          style: insertDeckLayerAbove(s.style, id, spec),
+          selection: { kind: 'deck', id: spec.id },
+        }));
+        return spec.id;
+      },
       removeDeckLayer: (id) =>
         set((s) => ({
           style: removeDeckLayer(s.style, id),
           selection: s.selection?.kind === 'deck' && s.selection.id === id ? null : s.selection,
         })),
-      moveDeckLayer: (from, to) => set((s) => ({ style: moveDeckLayer(s.style, from, to) })),
+      reorderStack: (ids, deck) => set((s) => ({ style: applyStack(s.style, ids, deck) })),
     }),
     {
       // Only the document is undoable; a set() that leaves it alone records nothing.

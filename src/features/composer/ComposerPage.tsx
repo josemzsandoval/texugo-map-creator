@@ -1,5 +1,5 @@
 /**
- * The map creator: layers (MapLibre and deck.gl) on the left, the map in the middle,
+ * Texugo Map Creator: layers (MapLibre and deck.gl) on the left, the map in the middle,
  * the selected layer's settings on the right. New / Open / Export in the top bar.
  */
 import {
@@ -32,7 +32,6 @@ import { toast } from '@/components/ui/toastStore';
 import { deckLayersOf, mapMetaOf, SCHEMA_URL } from '@/document/meta';
 import { AddLayerDialog } from '@/features/add-layer/AddLayerDialog';
 import { DeckLayerEditor } from '@/features/deck-editor/DeckLayerEditor';
-import { DeckPanel } from '@/features/deck-editor/DeckPanel';
 import { ImportDialog } from '@/features/io/ImportDialog';
 import { copyStyle, downloadStyle, exportText } from '@/features/io/exportFile';
 import { LANGUAGES, currentLanguage, setLanguage } from '@/i18n';
@@ -65,7 +64,7 @@ function JsonDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
       <DialogContent
         title={t('Map JSON')}
         description={t(
-          'A MapLibre style (version 8); the map creator settings are in metadata.map_creator.',
+          'A MapLibre style (version 8); Texugo Map Creator settings are in metadata.texugo_map_creator.',
         )}
         className="max-w-3xl"
       >
@@ -103,7 +102,7 @@ export function ComposerPage() {
     selection?.kind === 'deck' ? deckLayersOf(style).find((d) => d.id === selection.id) : undefined;
 
   useEffect(() => {
-    document.title = title ? `${title} · Map Creator` : 'Map Creator';
+    document.title = title ? `${title} · Texugo Map Creator` : 'Texugo Map Creator';
   }, [title]);
 
   useEffect(() => {
@@ -161,7 +160,7 @@ export function ComposerPage() {
       <header className="flex flex-wrap items-center gap-2 border-b border-line bg-admin-nav px-3 py-2 text-admin-nav-fg">
         <div className="flex min-w-0 items-center gap-2">
           <img src="./favicon.png" alt="" aria-hidden className="h-7 w-7 rounded" />
-          <span className="hidden font-semibold text-white sm:inline">Map Creator</span>
+          <span className="hidden font-semibold text-white sm:inline">Texugo Map Creator</span>
           <Input
             aria-label={t('Map title')}
             value={title}
@@ -262,8 +261,7 @@ export function ComposerPage() {
       {/* Phones: the layer lists above the map; the settings panel covers both. */}
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <aside className="flex max-h-[40%] w-full shrink-0 flex-col gap-5 overflow-y-auto border-b border-line bg-sunken p-3 md:max-h-none md:w-80 md:border-b-0 md:border-r">
-          <LayerPanel onAdd={() => setAddOpen(true)} onZoomTo={onZoomTo} />
-          <DeckPanel errors={deckErrors} />
+          <LayerPanel onAdd={() => setAddOpen(true)} onZoomTo={onZoomTo} deckErrors={deckErrors} />
           <SceneSection />
         </aside>
         <div className="relative min-h-0 min-w-0 flex-1">
@@ -273,7 +271,7 @@ export function ComposerPage() {
           <LayerSidePanel
             key={selectedLayer.id}
             styleLayer={selectedLayer}
-            info={meta.sources?.[selectedLayer.metadata.map_creator.layer_id]}
+            info={meta.sources?.[selectedLayer.metadata.texugo_map_creator.layer_id]}
           />
         )}
         {selectedDeck && (

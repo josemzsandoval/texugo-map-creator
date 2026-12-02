@@ -28,7 +28,7 @@ import {
 } from './renderers';
 import { polygonStroke, withPolygonStroke } from './stroke';
 
-export const SYMBOLOGY_FORMAT = 'map-creator/symbology';
+export const SYMBOLOGY_FORMAT = 'texugo-map-creator/symbology';
 export const SYMBOLOGY_VERSION = 1;
 /** Served from `public/` (see Vite's BASE_URL). */
 export const SYMBOLOGY_SCHEMA_PATH = 'schemas/symbology-v1.schema.json';
@@ -258,7 +258,7 @@ export function exportSymbology(
     version: SYMBOLOGY_VERSION,
     exported_at: (opts.now ?? new Date()).toISOString(),
     source: {
-      layer_id: sl.metadata.map_creator.layer_id,
+      layer_id: sl.metadata.texugo_map_creator.layer_id,
       title,
       geometry: geometryOf(kind),
     },
@@ -403,7 +403,7 @@ export function applySymbology(
       ...next,
       metadata: {
         ...next.metadata,
-        map_creator: { ...next.metadata.map_creator, needs_review: true },
+        texugo_map_creator: { ...next.metadata.texugo_map_creator, needs_review: true },
       },
     } as DataStyleLayer;
   }

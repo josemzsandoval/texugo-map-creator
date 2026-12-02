@@ -90,7 +90,7 @@ export class LiveMap {
         if (typeof fn === 'function') fn.apply(this.map, args as unknown[]);
       } catch (e) {
         // A command the map refuses: start over from the whole style.
-        console.warn(`map-creator: ${command} failed, reloading the style`, e);
+        console.warn(`texugo-map-creator: ${command} failed, reloading the style`, e);
         this.map.setStyle(next);
         rebuilt = true;
         break;

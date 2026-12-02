@@ -1,6 +1,6 @@
 /**
  * Turn what the user typed (a URL, a file, a service address) into a MapLibre source
- * plus the details the composer keeps in `metadata.map_creator.sources`.
+ * plus the details the composer keeps in `metadata.texugo_map_creator.sources`.
  *
  * Every source is self-describing in the exported style: GeoJSON by URL or inline,
  * OGC API Features and WFS as GeoJSON request URLs, tiles by template or TileJSON,

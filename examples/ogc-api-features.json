@@ -34,7 +34,7 @@
         "circle-stroke-color": "#ffffff"
       },
       "metadata": {
-        "map_creator": {
+        "texugo_map_creator": {
           "layer_id": "src_obs",
           "renderer": {
             "type": "simple"
@@ -45,7 +45,7 @@
     }
   ],
   "metadata": {
-    "map_creator": {
+    "texugo_map_creator": {
       "schema_version": 1,
       "title": "OGC API Features",
       "sources": {

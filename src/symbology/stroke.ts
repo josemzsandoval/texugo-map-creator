@@ -2,7 +2,7 @@
  * Fill/stroke helpers shared by the composer, both map engines and the legend.
  *
  * Polygons: MapLibre's `fill-outline-color` is always 1 px wide and has no opacity
- * of its own, so a polygon's stroke lives in `metadata.map_creator.stroke` and both
+ * of its own, so a polygon's stroke lives in `metadata.texugo_map_creator.stroke` and both
  * engines draw it as a separate line (MapLibreAdapter's `__outline` layer, deck's
  * stroke). Older maps without it keep their `fill-outline-color`, 1 px, at the fill's opacity.
  */
@@ -16,7 +16,7 @@ const num = (v: unknown, fallback: number) =>
 /** The polygon outline of a fill layer. */
 export function polygonStroke(sl: DataStyleLayer): PolygonStroke {
   const paint = (sl.paint ?? {}) as Record<string, unknown>;
-  const s = sl.metadata.map_creator.stroke;
+  const s = sl.metadata.texugo_map_creator.stroke;
   const legacy = paint['fill-outline-color'] ?? paint['fill-color'] ?? '#000000';
   // Older maps: MapLibre drew the outline at the fill's opacity, 1 px wide.
   const legacyOpacity = num(paint['fill-opacity'], 1);
@@ -41,7 +41,7 @@ export function withPolygonStroke(
   return {
     ...sl,
     paint,
-    metadata: { ...sl.metadata, map_creator: { ...sl.metadata.map_creator, stroke } },
+    metadata: { ...sl.metadata, texugo_map_creator: { ...sl.metadata.texugo_map_creator, stroke } },
   } as DataStyleLayer;
 }
 

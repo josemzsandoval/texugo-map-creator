@@ -2,10 +2,10 @@
  * Check a JSON document before loading it:
  *
  *   1. the MapLibre style spec's validator (`validateStyleMin`),
- *   2. `metadata.map_creator` against the zod schemas (src/document/schema.ts),
+ *   2. `metadata.texugo_map_creator` against the zod schemas (src/document/schema.ts),
  *   3. references: deck.gl sources and `beforeId`, managed layers' sources.
  *
- * Plain MapLibre styles (no `metadata.map_creator`) are accepted too: their circle,
+ * Plain MapLibre styles (no `metadata.texugo_map_creator`) are accepted too: their circle,
  * line, fill and raster layers become editable layers (`adoptStyle`).
  */
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
@@ -46,8 +46,8 @@ function hasMeta(l: LayerSpecification): boolean {
 
 /**
  * Make a plain style editable: its circle/line/fill/raster layers get
- * `metadata.map_creator` (simple renderer, current paint kept) and their sources a
- * `metadata.map_creator.sources` entry. Other layers (symbol, background…) stay as
+ * `metadata.texugo_map_creator` (simple renderer, current paint kept) and their sources a
+ * `metadata.texugo_map_creator.sources` entry. Other layers (symbol, background…) stay as
  * they are: drawn and exported, but not listed in the composer.
  */
 export function adoptStyle(style: StyleSpecification): {
@@ -173,7 +173,9 @@ export function validateDocument(json: unknown): ValidationResult {
   if (errors.length) return { style: null, errors, warnings };
   const { style, adopted } = adoptStyle(decompileStyle(doc));
   if (adopted && rawMeta !== undefined) {
-    warnings.push(`${adopted} layer(s) without map creator metadata became editable layers.`);
+    warnings.push(
+      `${adopted} layer(s) without Texugo Map Creator metadata became editable layers.`,
+    );
   }
   return { style, errors, warnings };
 }

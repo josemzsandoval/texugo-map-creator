@@ -294,13 +294,13 @@ describe('applyFilter', () => {
     type: 'circle',
     source: 'lyr',
     paint: {},
-    metadata: { map_creator: { layer_id: 'x', renderer: { type: 'simple' }, filter: null } },
+    metadata: { texugo_map_creator: { layer_id: 'x', renderer: { type: 'simple' }, filter: null } },
   } as DataStyleLayer;
 
   it('writes metadata and the MapLibre filter, and clears both', () => {
     const f = { mode: 'builder' as const, ast: SPEC, cql2_text: "dbh >= 10 AND ward = '2'" };
     const on = applyFilter(sl, f, FIELDS);
-    expect(on.metadata.map_creator.filter).toEqual(f);
+    expect(on.metadata.texugo_map_creator.filter).toEqual(f);
     expect(on.filter).toEqual(astToMapLibre(SPEC, FIELDS));
     expect(filterOf(on)).toEqual(f);
     const off = applyFilter(on, null, FIELDS);

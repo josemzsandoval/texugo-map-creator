@@ -1,19 +1,19 @@
 /**
  * The map document is a MapLibre style (v8). Everything the composer needs on top
- * of the style lives under `metadata.map_creator`:
+ * of the style lives under `metadata.texugo_map_creator`:
  *
  * - on the style: title, description, how each source was added, deck.gl layers;
- * - on each managed style layer: symbology, filter, labels, … (MapCreatorLayerMeta).
+ * - on each managed style layer: symbology, filter, labels, … (TexugoMapCreatorLayerMeta).
  *
- * See public/schemas/map-creator-v1.schema.json for the published contract.
+ * See public/schemas/texugo-map-creator-v1.schema.json for the published contract.
  */
 import type { StyleSpecification } from 'maplibre-gl';
 
 import type { DeckLayerSpec } from '@/deck/types';
 
-export const META_KEY = 'map_creator';
+export const META_KEY = 'texugo_map_creator';
 export const SCHEMA_VERSION = 1;
-export const SCHEMA_URL = './schemas/map-creator-v1.schema.json';
+export const SCHEMA_URL = './schemas/texugo-map-creator-v1.schema.json';
 
 /** How a source was added (decides the panels shown for its layers). */
 export type SourceKind =
@@ -46,7 +46,7 @@ export interface InnerLayer {
   fields?: Record<string, string>;
 }
 
-/** `metadata.map_creator.sources[sourceId]`. */
+/** `metadata.texugo_map_creator.sources[sourceId]`. */
 export interface SourceInfo {
   kind: SourceKind;
   title: string;
@@ -60,7 +60,7 @@ export interface SourceInfo {
   inner_layers?: InnerLayer[];
 }
 
-/** `metadata.map_creator` on the style. */
+/** `metadata.texugo_map_creator` on the style. */
 export interface MapMeta {
   schema_version: number;
   title?: string;

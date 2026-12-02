@@ -2,7 +2,7 @@
  * Working document ⇄ exported style.
  *
  * The composer edits a style whose managed layers keep some settings only in
- * `metadata.map_creator` (labels, polygon stroke, image markers, layer opacity).
+ * `metadata.texugo_map_creator` (labels, polygon stroke, image markers, layer opacity).
  * `compileStyle` turns that into a plain MapLibre style any viewer can draw:
  *
  *   <id>            the data layer; layer opacity folded into its opacity paint
@@ -11,7 +11,7 @@
  *   <id>__outline   polygon stroke (line layer)
  *   <id>__label     labels (symbol layer), plus `glyphs`
  *
- * Derived layers are tagged `metadata.map_creator.derived`. `decompileStyle` removes
+ * Derived layers are tagged `metadata.texugo_map_creator.derived`. `decompileStyle` removes
  * them and unwraps the opacity products, so import(export(doc)) gives the document back.
  * The live map draws the compiled style too, so what you see is what you export.
  */
@@ -39,7 +39,7 @@ const OPACITY_PROPS: Record<string, string[]> = {
 };
 
 function getOpacity(sl: DataStyleLayer): number {
-  const v = sl.metadata.map_creator.opacity;
+  const v = sl.metadata.texugo_map_creator.opacity;
   return typeof v === 'number' ? v : 1;
 }
 

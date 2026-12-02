@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import type { GeoFeature } from '@/map/types';
 
 import { accessorError, anchorOf, compileAccessor, toRGBA } from './accessors';
-import { newDeckLayer } from './defaults';
+import { useComposer } from '@/features/composer/composerSlice';
+import { mapMetaOf } from '@/document/meta';
+
+import { labelField, newDeckLayer, textLayerFrom } from './defaults';
 import { LAYER_TYPES } from './layerTypes';
 import { buildDeckLayers, deckProps } from './registry';
 import { DECK_LAYER_TYPES } from './types';
@@ -133,5 +136,68 @@ describe('positions', () => {
     expect(getPosition(f({}, [7, 8]))).toEqual([7, 8]);
     const path = deckProps(newDeckLayer('PathLayer', { source: 'pts' }), 3).props.getPath;
     expect(typeof path).toBe('function');
+  });
+});
+
+describe('text layer from a deck layer', () => {
+  const field = (name: string, type: 'string' | 'number' = 'string') => ({
+    name,
+    label: null,
+    type,
+    data_type: type,
+  });
+
+  it('labels with a name-like text field, else any text field', () => {
+    expect(labelField([field('pop', 'number'), field('kind'), field('Nombre')])).toBe('Nombre');
+    expect(labelField([field('pop', 'number'), field('kind')])).toBe('kind');
+    expect(labelField([field('pop', 'number')])).toBe('pop');
+    expect(labelField([])).toBeUndefined();
+  });
+
+  it('copies data, filter, zoom range and stack place', () => {
+    const from = {
+      ...newDeckLayer('ScatterplotLayer', { source: 'pts', title: 'Cities' }),
+      filter: ['>', ['get', 'pop'], 10],
+      minzoom: 4,
+      beforeId: 'lyr_x',
+    };
+    const text = textLayerFrom(from, 'city');
+    expect(text).toMatchObject({
+      type: 'TextLayer',
+      source: 'pts',
+      title: 'Cities · Text',
+      filter: ['>', ['get', 'pop'], 10],
+      minzoom: 4,
+      beforeId: 'lyr_x',
+    });
+    expect(text.id).not.toBe(from.id);
+    expect(text.props.getText).toEqual(['to-string', ['coalesce', ['get', 'city'], '']]);
+    expect(text.props.getSize).toBe(LAYER_TYPES.TextLayer.defaults.getSize);
+    // The deck layer is not changed.
+    expect(textLayerFrom(newDeckLayer('ArcLayer', { data: 'a.geojson' })).data).toBe('a.geojson');
+  });
+
+  it('adds it just above its layer, selected, in one undo step', () => {
+    const s = useComposer.getState();
+    s.newMap();
+    const low = newDeckLayer('ScatterplotLayer', { data: 'a.geojson' });
+    const high = newDeckLayer('HeatmapLayer', { data: 'b.geojson' });
+    s.addDeckLayer(low);
+    s.addDeckLayer(high);
+    useComposer.temporal.getState().clear();
+    const id = useComposer.getState().addDeckTextLayer(low.id, 'name');
+    const deck = mapMetaOf(useComposer.getState().style).deck ?? [];
+    expect(deck.map((d) => d.id)).toEqual([low.id, id, high.id]);
+    expect(useComposer.getState().selection).toEqual({ kind: 'deck', id });
+    expect(useComposer.temporal.getState().pastStates).toHaveLength(1);
+    expect(useComposer.getState().addDeckTextLayer('missing')).toBeNull();
+  });
+});
+
+describe('TextLayer fonts', () => {
+  it('offers the default font in the list, each with a name', () => {
+    const font = LAYER_TYPES.TextLayer.props.find((p) => p.key === 'fontFamily')!;
+    expect(font.options).toContain(LAYER_TYPES.TextLayer.defaults.fontFamily);
+    for (const o of font.options ?? []) expect(font.optionLabels?.[o]).toBeTruthy();
   });
 });
