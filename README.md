@@ -1,25 +1,68 @@
-# Texugo Map Creator
+<p align="center">
+  <img src="docs/assets/logo.png" alt="Texugo Map Creator logo: a honey badger standing on a layered map next to a globe" width="180">
+</p>
 
-A browser-only map composer. Add data, style it, add deck.gl overlays, and export the
-map as a **MapLibre style JSON** (style spec v8). The exported file opens again in the
-app, and any MapLibre viewer can draw it.
+<h1 align="center">Texugo Map Creator</h1>
 
-It started as the map composer of the Texugo GIS Portal and now runs without a backend.
+<p align="center">
+  <strong>Compose a map in your browser and export it as a MapLibre style, with deck.gl overlays.</strong>
+</p>
 
-## Run
+<p align="center">
+  No backend and no account: add data, style it, and take a plain style JSON to any MapLibre viewer.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: GPL v3 or later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg"></a>
+  <a href="https://maplibre.org/"><img alt="MapLibre GL JS 5" src="https://img.shields.io/badge/MapLibre_GL_JS-5-396CB2?logo=maplibre&amp;logoColor=white"></a>
+  <a href="https://deck.gl/"><img alt="deck.gl 9" src="https://img.shields.io/badge/deck.gl-9-1F2937"></a>
+  <a href="https://react.dev/"><img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&amp;logoColor=black"></a>
+  <a href="https://www.typescriptlang.org/"><img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&amp;logoColor=white"></a>
+  <a href="https://vite.dev/"><img alt="Vite 5" src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite&amp;logoColor=white"></a>
+  <a href="https://nodejs.org/"><img alt="Node 20 or later" src="https://img.shields.io/badge/node-%E2%89%A520-339933?logo=nodedotjs&amp;logoColor=white"></a>
+  <a href="src/i18n/locales"><img alt="i18n: English, Spanish, Portuguese" src="https://img.shields.io/badge/i18n-EN%20%C2%B7%20ES%20%C2%B7%20PT-orange"></a>
+  <a href="#credits-and-attribution"><img alt="Icons: font-gis CC BY 4.0" src="https://img.shields.io/badge/icons-font--gis%20CC%20BY%204.0-lightgrey"></a>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#the-document">The document</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#credits-and-attribution">Credits</a> ·
+  <a href="#license">License</a>
+</p>
+
+---
+
+<p align="center">
+  Texugo Map Creator writes a <strong>MapLibre style JSON</strong> (style spec v8). The app can
+  open the exported file again, and any MapLibre viewer can draw it.
+</p>
+
+<p align="center">
+  It started as the map composer of the Texugo GIS Portal and now runs without a backend.
+</p>
+
+## Quick start
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # static files in dist/ (relative paths: host them anywhere)
-npm test           # vitest
-npm run lint
-npm run examples   # regenerate examples/ from scripts/build-examples.ts
 ```
 
-Node 20+ is required.
+You need Node 20 or later.
 
-## What it does
+| Command                  | What it does                                                 |
+| ------------------------ | ------------------------------------------------------------ |
+| `npm run build`          | static files in `dist/` (relative paths: host them anywhere) |
+| `npm test`               | unit tests (Vitest)                                          |
+| `npm run lint`           | ESLint, no warnings allowed                                  |
+| `npm run examples`       | regenerate `examples/` from `scripts/build-examples.ts`      |
+| `npm run icons:font-gis` | vendor the font-gis icons into `public/icons/font-gis/`      |
+| `npm run i18n:extract`   | update the en/es/pt string files                             |
+
+## Features
 
 - **Data sources.** Your browser reads every source directly, so each service must
   allow cross-origin requests (CORS).
@@ -28,17 +71,17 @@ Node 20+ is required.
   - Raster tiles: an XYZ template, or WMS. The app reads the WMS GetCapabilities and
     builds a GetMap tile URL with `{bbox-epsg-3857}`. You can choose a style for each
     WMS layer.
+  - OGC API Features and WFS. The app lists the collections or feature types, then
+    loads one GeoJSON request with a feature limit.
 - **Service legends** appear in the layer list. WMS layers use the `LegendURL` from
   the capabilities, or `GetLegendGraphic` when there is none. ArcGIS `MapServer` and
   `ImageServer` tile or export URLs use the REST `…/legend?f=json`.
-  - OGC API Features and WFS. The app lists the collections or feature types, then
-    loads one GeoJSON request with a feature limit.
 - **Symbology** (simple, graduated, categorized), point icons, image markers, polygon outlines,
   labels, a filter builder, zoom ranges and raster adjustments. Each layer's symbology
   can be exported and imported as JSON (`public/schemas/symbology-v1.schema.json`).
   - **Point icons** come from [font-gis](https://github.com/Viglino/font-gis), by
-    Jean-Marc Viglino. The icons are licensed CC BY 4.0. They are drawn in the
-    renderer's colours, with an optional halo.
+    Jean-Marc Viglino, under CC BY 4.0 ([credits](#credits-and-attribution)). They are
+    drawn in the renderer's colours, with an optional halo.
   - The icons are vendored in `public/icons/font-gis/` by `npm run icons:font-gis`.
   - Layers store the pinned jsDelivr address of each icon, so exported styles work in
     any viewer.
@@ -50,12 +93,15 @@ Node 20+ is required.
   - It can be drawn on top of the map, or between MapLibre layers (`beforeId`).
   - Its props are constants, or MapLibre expressions evaluated for each feature.
 - **Basemaps**: OpenStreetMap, Esri Light/Dark Gray, OpenTopoMap, Esri World Imagery, a
-  custom XYZ template, or none. There is also a globe view.
+  custom XYZ template (with its own attribution), or none. There is also a globe view.
 - **Open and export**:
   - Open a file, pasted JSON, or a URL. Plain MapLibre styles work too: their circle,
     line, fill and raster layers become editable.
   - Export by downloading, copying or viewing the JSON.
   - Undo and redo are available. The working draft is kept in the browser's localStorage.
+- **Home page** (`#/`): start a new map, continue the draft kept in this browser, open
+  a file, or start from one of the examples. The editor is at `#/map` and loads
+  MapLibre and deck.gl only when it opens.
 - The interface is in English, Spanish and Portuguese, with light and dark themes.
 
 ## The document
@@ -175,6 +221,7 @@ src/
   data/       features of a source, field inference, class breaks / categories
   sources/    URL / file / service → MapLibre source (+ capabilities parsing)
   features/
+    home/        home page: new map, draft, open, examples
     composer/    page, store (zustand + zundo), live map sync, layer and style panels
     add-layer/   the add-layer dialog
     deck-editor/ deck.gl layer list and editor
@@ -187,7 +234,93 @@ src/
 public/schemas/   JSON Schemas (map document, symbology file)
 examples/         sample documents
 scripts/          build-examples.ts, fetch-font-gis.ts (vendors the icons)
-public/icons/font-gis/  vendored font-gis icons (CC BY 4.0) and their catalogue
+public/icons/font-gis/  vendored font-gis icons (CC BY 4.0), their catalogue and NOTICE
+docs/assets/      README images (logo)
 ```
 
 See [TECHNICAL.md](TECHNICAL.md) for how the parts fit together.
+
+## Tech stack
+
+| Area           | Libraries                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Map            | [MapLibre GL JS](https://maplibre.org/), [MapLibre style spec](https://maplibre.org/maplibre-style-spec/), [PMTiles](https://github.com/protomaps/PMTiles)                                 |
+| Overlays       | [deck.gl](https://deck.gl/) (core, layers, aggregation layers, MapLibre interop)                                                                                                           |
+| UI             | [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), [Tailwind CSS](https://tailwindcss.com/), [Phosphor Icons](https://phosphoricons.com/), [dnd kit](https://dndkit.com/) |
+| State and data | [Zustand](https://zustand.docs.pmnd.rs/) + [zundo](https://github.com/charkour/zundo), [TanStack Query](https://tanstack.com/query), [zod](https://zod.dev/)                               |
+| i18n           | [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/)                                                                                                           |
+| Tooling        | [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), TypeScript, ESLint, Prettier                                                                                                     |
+
+## Credits and attribution
+
+### font-gis icons (CC BY 4.0)
+
+The point icons are **[font-gis](https://github.com/Viglino/font-gis)** by **Jean-Marc
+Viglino**, Copyright (c) 2021 Jean-Marc Viglino, used under the
+[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
+license (npm package version 1.0.6).
+
+- **Changes:** the SVG files in [`public/icons/font-gis/svg/`](public/icons/font-gis/svg)
+  are copied unmodified. Texugo Map Creator draws them as single-colour SDF images,
+  tinted with each layer's colour and an optional halo.
+- **No endorsement:** the author of font-gis is not connected with this project and does
+  not endorse it.
+- **Not GPL:** this project's GPL-3.0-or-later license does not cover the icons. They stay
+  under CC BY 4.0. Read the [attribution notice](public/icons/font-gis/NOTICE.md), the
+  [CC BY 4.0 text](public/icons/font-gis/LICENSE-CC-BY.md) and the
+  [font-gis license overview](public/icons/font-gis/LICENSE.md).
+- **Your maps:** exported styles point to the jsDelivr copy of each icon. If you publish
+  a map that uses these icons, credit them too, for example:
+  _Icons: [font-gis](https://github.com/Viglino/font-gis) by Jean-Marc Viglino,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)._
+
+The app's icon picker shows the same credit, with links to the source and the license.
+
+### Basemaps and map data
+
+The built-in basemaps are third-party services. Their credits are written into the
+style as source `attribution`, and MapLibre shows them on the map. Each service's terms
+and usage policy apply to your use.
+
+| Basemap                                    | Attribution                                                                                                                                                                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| OpenStreetMap                              | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), data under the [ODbL](https://opendatacommons.org/licenses/odbl/). See the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). |
+| Esri Light/Dark Gray Canvas, World Imagery | Tiles © [Esri](https://www.esri.com/) and its data providers. See the [Esri terms of use](https://www.esri.com/en-us/legal/terms/full-master-agreement).                                                                       |
+| OpenTopoMap                                | © OpenStreetMap contributors, SRTM. Map style © [OpenTopoMap](https://opentopomap.org/) ([CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/)).                                                                         |
+
+Label glyphs and the vector-tiles example come from the
+[MapLibre demo tiles](https://github.com/maplibre/demotiles) (`demotiles.maplibre.org`).
+
+### Example services
+
+- `ogc-api-features.json` reads the [pygeoapi](https://pygeoapi.io/) demo server
+  (`demo.pygeoapi.io`).
+- `vector-tiles-wms.json` reads the [terrestris](https://www.terrestris.de/) OSM WMS
+  (`ows.terrestris.de`), with data © OpenStreetMap contributors.
+- The cities in `world-cities.json` and `deck-overlays.json` are hand-written sample data.
+
+### Open-source libraries
+
+Texugo Map Creator is built on open-source software, including:
+
+- MapLibre GL JS and PMTiles (BSD-3-Clause);
+- the MapLibre style spec (ISC);
+- deck.gl, React, Radix UI, Tailwind CSS, Phosphor Icons, Zustand, zundo, TanStack
+  Query, dnd kit, i18next, zod, Vite and Vitest (MIT).
+
+Each package keeps its own license, which `npm install` places in
+`node_modules/<package>/LICENSE`.
+
+## License
+
+Texugo Map Creator is free software: you can redistribute it and/or modify it under the
+terms of the [GNU General Public License](LICENSE) as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version
+(`GPL-3.0-or-later`).
+
+Third-party material keeps its own license. For example, the font-gis icons are under
+CC BY 4.0, as [Credits and attribution](#credits-and-attribution) describes.
+
+<div align="center">
+<sub>Made with 🦡 and maps.</sub>
+</div>

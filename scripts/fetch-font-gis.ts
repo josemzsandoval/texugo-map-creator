@@ -10,7 +10,9 @@ import {
   FONT_GIS_ATTRIBUTION,
   FONT_GIS_CATALOGUE,
   FONT_GIS_CDN,
+  FONT_GIS_COPYRIGHT,
   FONT_GIS_HOME,
+  FONT_GIS_LICENSE_URL,
   FONT_GIS_VERSION,
   type FontGisCatalogue,
   type FontGisIcon,
@@ -31,6 +33,35 @@ async function text(url: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return res.text();
+}
+
+/** The CC BY 4.0 §3(a) attribution notice: creator, copyright, source, licence, changes. */
+function notice(): string {
+  return [
+    '# font-gis: attribution notice',
+    '',
+    `${FONT_GIS_ATTRIBUTION}.`,
+    '',
+    `- Title: font-gis ${FONT_GIS_VERSION} (icons and SVG files)`,
+    '- Author: Jean-Marc Viglino',
+    `- ${FONT_GIS_COPYRIGHT}`,
+    `- Source: ${FONT_GIS_HOME} (npm font-gis@${FONT_GIS_VERSION})`,
+    `- Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), ${FONT_GIS_LICENSE_URL}`,
+    '  The full text is in LICENSE-CC-BY.md; LICENSE.md covers the other parts of font-gis.',
+    '- No warranties are given (CC BY 4.0, section 5).',
+    '',
+    '## Changes',
+    '',
+    'The SVG files in svg/ are copied unmodified. font-gis.json is a catalogue derived',
+    "from the package's metadata (name, theme, search words, path). Texugo Map Creator",
+    "draws the icons as single-colour SDF images, tinted with the layer's colour and an",
+    'optional halo; that rendering is a change made by Texugo Map Creator, not by the',
+    'author, who does not endorse this project.',
+    '',
+    `Vendored by scripts/fetch-font-gis.ts. Maps store ${FONT_GIS_CDN}svg/… addresses,`,
+    'so a published map that uses these icons should credit font-gis as above.',
+    '',
+  ].join('\n');
 }
 
 async function main() {
@@ -70,12 +101,7 @@ async function main() {
   await Promise.all(Array.from({ length: 8 }, worker));
 
   for (const name of LICENSES) writeFileSync(resolve(OUT, name), await text(FONT_GIS_CDN + name));
-  writeFileSync(
-    resolve(OUT, 'NOTICE.md'),
-    `# font-gis\n\n${FONT_GIS_ATTRIBUTION}.\n\nSource: ${FONT_GIS_HOME} (npm font-gis@${FONT_GIS_VERSION}).\n` +
-      `The icons are licensed under CC BY 4.0 (LICENSE-CC-BY.md); see LICENSE.md for the other parts.\n` +
-      `Vendored by scripts/fetch-font-gis.ts; maps store ${FONT_GIS_CDN}svg/… addresses.\n`,
-  );
+  writeFileSync(resolve(OUT, 'NOTICE.md'), notice());
 
   icons.sort((a, b) => a.theme.localeCompare(b.theme) || a.name.localeCompare(b.name));
   const catalogue: FontGisCatalogue = { version: FONT_GIS_VERSION, icons };

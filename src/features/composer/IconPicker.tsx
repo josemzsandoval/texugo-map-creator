@@ -13,6 +13,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import {
   FONT_GIS_ATTRIBUTION,
   FONT_GIS_HOME,
+  FONT_GIS_LICENSE_URL,
   fontGisUrl,
   iconLabel,
   loadFontGisCatalogue,
@@ -159,6 +160,15 @@ export function IconPicker({
             )}
             <a href={FONT_GIS_HOME} target="_blank" rel="noreferrer" className="hover:underline">
               {FONT_GIS_ATTRIBUTION}
+            </a>
+            {' · '}
+            <a
+              href={FONT_GIS_LICENSE_URL}
+              target="_blank"
+              rel="noreferrer license"
+              className="hover:underline"
+            >
+              {t('License')}
             </a>
           </p>
         </div>

@@ -20,11 +20,14 @@ export function ImportDialog({
   open,
   onOpenChange,
   dirty,
+  onLoaded,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The current map has changes that were not exported. */
   dirty: boolean;
+  /** Called after the document has replaced the map. */
+  onLoaded?: () => void;
 }) {
   const { t } = useTranslation();
   const load = useComposer((s) => s.loadDocument);
@@ -86,6 +89,7 @@ export function ImportDialog({
     });
     onOpenChange(false);
     reset();
+    onLoaded?.();
   };
 
   return (
