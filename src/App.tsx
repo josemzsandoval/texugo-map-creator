@@ -8,6 +8,10 @@ import { useRoute } from '@/router';
 const ComposerPage = lazy(() =>
   import('@/features/composer/ComposerPage').then((m) => ({ default: m.ComposerPage })),
 );
+// The documentation is long prose that the home page doesn't need.
+const DocsPage = lazy(() =>
+  import('@/features/docs/DocsPage').then((m) => ({ default: m.DocsPage })),
+);
 
 export function App() {
   const route = useRoute();
@@ -20,7 +24,7 @@ export function App() {
         </div>
       }
     >
-      <ComposerPage />
+      {route === 'docs' ? <DocsPage /> : <ComposerPage />}
     </Suspense>
   );
 }
