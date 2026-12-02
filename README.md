@@ -53,6 +53,10 @@ npm run dev        # http://localhost:5173
 
 You need Node 20 or later.
 
+**Live app:** https://josemzsandoval.github.io/texugo-map-creator/ (documentation at
+`#/docs`). Every push to `main` runs the tests, builds and deploys it to GitHub Pages
+(`.github/workflows/deploy-pages.yml`).
+
 | Command                  | What it does                                                 |
 | ------------------------ | ------------------------------------------------------------ |
 | `npm run build`          | static files in `dist/` (relative paths: host them anywhere) |
