@@ -18,10 +18,10 @@
     "icons:font-gis": "vite-node scripts/fetch-font-gis.ts"
   },
   "dependencies": {
-    "@deck.gl/aggregation-layers": "^9.4.1",
-    "@deck.gl/core": "^9.4.1",
-    "@deck.gl/layers": "^9.4.1",
-    "@deck.gl/mapbox": "^9.4.1",
+    "@deck.gl/aggregation-layers": "~9.3.12",
+    "@deck.gl/core": "~9.3.12",
+    "@deck.gl/layers": "~9.3.12",
+    "@deck.gl/mapbox": "~9.3.12",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
