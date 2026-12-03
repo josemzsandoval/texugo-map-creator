@@ -55,6 +55,19 @@ Fields, class breaks, categories and filter counts come from `data/features.ts`:
 - Vector tiles: `querySourceFeatures` on the tiles loaded now. The TileJSON or PMTiles
   `vector_layers` add the field names.
 
+## deck.gl version pin
+
+deck.gl is pinned to `~9.3.12` (luma.gl 9.3.x). With deck.gl 9.4.0–9.4.2 (luma.gl 9.4.x),
+Chrome and Edge on Windows, which use ANGLE's Direct3D 11 backend by default, draw deck.gl
+layers wrongly:
+
+- a HexagonLayer fills the whole canvas with one colour;
+- ArcLayer colours are lost.
+
+luma.gl logs `layout for attribute "positions" not present in buffer layout`. The OpenGL and
+SwiftShader backends draw correctly. Before upgrading, open the `deck-overlays.json` example in
+Chrome on Windows and check the hexagons and arc colours.
+
 ## Gaps and next steps
 
 - OGC API and WFS load once, up to the limit. There is no paging by viewport.
