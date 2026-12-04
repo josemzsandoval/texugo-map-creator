@@ -10,16 +10,49 @@
 import type { SourceSpecification } from 'maplibre-gl';
 import { PMTiles } from 'pmtiles';
 
-import { asCollection, fetchGeoJson } from '@/data/features';
+import { asCollection, fetchGeoJson, MAX_BROWSER_BYTES, probeSize } from '@/data/features';
 import { newId, type InnerLayer, type SourceInfo, type SourceLegend } from '@/document/meta';
 import type { AddableSource, NewLayer } from '@/features/composer/styleModel';
+import i18n from '@/i18n';
 import type { GeoCollection } from '@/map/types';
 
-import { extentOf, layersFor } from './geojson';
+import { extentOf, geometryKinds, layersFor } from './geojson';
+import { DEFAULT_OVERVIEW_THRESHOLD, overviewZoom } from './overview';
 
 type Extent = [number, number, number, number];
 
 export class SourceError extends Error {}
+
+/**
+ * MapLibre layers can't draw GeoJSON with more features than this: the browser
+ * freezes for minutes while MapLibre loads it (measured in Chrome: 1,000,000 points
+ * load in about 14 s, 1,500,000 never finish). deck.gl draws such data fine.
+ */
+export const MAX_MAPLIBRE_FEATURES = 1_000_000;
+
+/**
+ * A GeoJSON URL with more than MAX_MAPLIBRE_FEATURES features: not added as a
+ * MapLibre layer. Carries what's needed to draw it with deck.gl instead (the data
+ * itself stays in the download cache).
+ */
+export class TooManyFeaturesError extends SourceError {
+  constructor(
+    readonly href: string,
+    readonly info: SourceInfo,
+    /** True when every feature is a point (a scatterplot can draw it). */
+    readonly points: boolean,
+  ) {
+    super(
+      i18n.t(
+        'This dataset has {{features}} features, more than map layers can draw in a browser (about {{max}}). Draw it with deck.gl, which handles millions of points, or convert it to PMTiles.',
+        {
+          features: (info.feature_count ?? 0).toLocaleString(i18n.language),
+          max: MAX_MAPLIBRE_FEATURES.toLocaleString(i18n.language),
+        },
+      ),
+    );
+  }
+}
 
 /** Default feature limit for OGC API Features and WFS requests. */
 export const DEFAULT_FEATURE_LIMIT = 1000;
@@ -90,56 +123,128 @@ function geojsonSource(
 
 // --- GeoJSON ----------------------------------------------------------------------------
 
-export async function geojsonFromUrl(url: string, title?: string): Promise<AddableSource> {
-  const href = absolute(url);
+export interface GeoJsonOptions {
+  /**
+   * With at least this many features the layers start at a zoom level where the screen
+   * holds a manageable number of them, and the map draws the extent below it.
+   */
+  overviewThreshold?: number;
+  /** URLs with more features are refused for map layers (default MAX_MAPLIBRE_FEATURES). */
+  maxFeatures?: number;
+}
+
+/**
+ * What the source info records about a collection's size: extent, feature count,
+ * and an overview (the zoom its layers start at) when it has `threshold` features or more.
+ */
+export function sizeInfo(
+  fc: GeoCollection,
+  threshold = DEFAULT_OVERVIEW_THRESHOLD,
+): Pick<SourceInfo, 'extent' | 'feature_count' | 'overview'> {
+  const count = fc.features.length;
+  const extent = extentOf(fc);
+  const minzoom = extent && count >= threshold ? overviewZoom(count, extent) : 0;
+  return {
+    ...(extent ? { extent } : {}),
+    feature_count: count,
+    ...(minzoom ? { overview: { minzoom } } : {}),
+  };
+}
+
+/** The source info and layers for a parsed collection, with an overview when it is large. */
+function geojsonParts(
+  fc: GeoCollection,
+  info: SourceInfo,
+  opts: GeoJsonOptions,
+): { info: SourceInfo; layers: NewLayer[] } {
+  const size = sizeInfo(fc, opts.overviewThreshold);
+  const minzoom = size.overview?.minzoom;
+  return {
+    info: { ...info, ...size },
+    layers: layersFor(fc).map((l) => (minzoom ? { ...l, minzoom } : l)),
+  };
+}
+
+/** True for the errors a browser gives when data is too big to hold in memory. */
+function tooBig(e: unknown): boolean {
+  return (
+    e instanceof RangeError ||
+    (e instanceof Error && /string length|out of memory|allocation|too large/i.test(e.message))
+  );
+}
+
+/** Download and read a GeoJSON URL, with errors worded for the user. */
+export async function loadGeoJson(href: string): Promise<GeoCollection> {
   let fc: GeoCollection;
   try {
     fc = await fetchGeoJson(href);
   } catch (e) {
+    // A huge file often fails as a bare network error: ask the server for its size.
+    const size = tooBig(e) ? null : await probeSize(href);
+    if (tooBig(e) || (size !== null && size > MAX_BROWSER_BYTES)) {
+      throw new SourceError(
+        i18n.t(
+          'The file is too large for the browser to read. Convert it to PMTiles (with tippecanoe or Planetiler) and add it as vector tiles.',
+        ),
+      );
+    }
     throw new SourceError(
       `Could not load ${href}: ${e instanceof Error ? e.message : String(e)} (the server must allow cross-origin requests).`,
     );
   }
-  if (!fc.features.length) throw new SourceError('The file has no features.');
-  const extent = extentOf(fc);
-  return geojsonSource(
-    newId('src'),
-    href,
-    {
-      kind: 'geojson-url',
-      title: title?.trim() || titleFromUrl(href),
-      url: href,
-      ...(extent ? { extent } : {}),
-    },
-    layersFor(fc),
-  );
+  if (!fc.features.length) throw new SourceError(i18n.t('The file has no features.'));
+  return fc;
 }
 
-/** Files larger than this are refused (they would be embedded in the exported JSON). */
-export const MAX_INLINE_BYTES = 20 * 1024 * 1024;
+export async function geojsonFromUrl(
+  url: string,
+  title?: string,
+  opts: GeoJsonOptions = {},
+): Promise<AddableSource> {
+  const href = absolute(url);
+  const fc = await loadGeoJson(href);
+  const { info, layers } = geojsonParts(
+    fc,
+    { kind: 'geojson-url', title: title?.trim() || titleFromUrl(href), url: href },
+    opts,
+  );
+  if (fc.features.length > (opts.maxFeatures ?? MAX_MAPLIBRE_FEATURES)) {
+    const kinds = geometryKinds(fc);
+    throw new TooManyFeaturesError(href, info, kinds.length === 1 && kinds[0] === 'point');
+  }
+  return geojsonSource(newId('src'), href, info, layers);
+}
 
-export async function geojsonFromFile(file: File): Promise<AddableSource> {
+/**
+ * Files larger than this are refused. Their data is embedded in the map, and the
+ * draft autosaved in this browser (localStorage, about 5 MB) must still fit.
+ */
+export const MAX_INLINE_BYTES = 5 * 1024 * 1024;
+
+export async function geojsonFromFile(
+  file: File,
+  opts: GeoJsonOptions = {},
+): Promise<AddableSource> {
   if (file.size > MAX_INLINE_BYTES) {
-    throw new SourceError('The file is larger than 20 MB: host it and add it by URL instead.');
+    throw new SourceError(
+      i18n.t('The file is {{size}} MB, larger than 5 MB: host it and add it by URL instead.', {
+        size: (file.size / 1024 / 1024).toFixed(1),
+      }),
+    );
   }
   let fc: GeoCollection;
   try {
     fc = asCollection(JSON.parse(await file.text()));
   } catch {
-    throw new SourceError('The file is not valid JSON.');
+    throw new SourceError(i18n.t('The file is not valid JSON.'));
   }
-  if (!fc.features.length) throw new SourceError('The file has no GeoJSON features.');
-  const extent = extentOf(fc);
-  return geojsonSource(
-    newId('src'),
+  if (!fc.features.length) throw new SourceError(i18n.t('The file has no GeoJSON features.'));
+  const { info, layers } = geojsonParts(
     fc,
-    {
-      kind: 'geojson-file',
-      title: file.name.replace(/\.(geo)?json$/i, ''),
-      ...(extent ? { extent } : {}),
-    },
-    layersFor(fc),
+    { kind: 'geojson-file', title: file.name.replace(/\.(geo)?json$/i, '') },
+    opts,
   );
+  return geojsonSource(newId('src'), fc, info, layers);
 }
 
 // --- vector and raster tiles -------------------------------------------------------------

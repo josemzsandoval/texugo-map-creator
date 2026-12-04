@@ -70,7 +70,7 @@ You need Node 20 or later.
 
 - **Data sources.** Your browser reads every source directly, so each service must
   allow cross-origin requests (CORS).
-  - GeoJSON from a URL, or a local file embedded in the document (up to 20 MB).
+  - GeoJSON from a URL, or a local file embedded in the document (up to 5 MB). URL datasets above a configurable feature count (500,000 by default) start at a closer zoom level, and the map shows their extent until then. Above 1,000,000 features (more than MapLibre layers can draw in a browser) the app offers to draw the data with deck.gl instead.
   - Vector tiles: PMTiles (`pmtiles://`), TileJSON, or an XYZ template with source-layer names.
   - Raster tiles: an XYZ template, or WMS. The app reads the WMS GetCapabilities and
     builds a GetMap tile URL with `{bbox-epsg-3857}`. You can choose a style for each

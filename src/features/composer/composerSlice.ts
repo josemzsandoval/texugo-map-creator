@@ -44,6 +44,7 @@ import {
   withVisibility,
   type AddableSource,
   type BBox,
+  type LonLat,
   type MapView,
   type NewLayer,
 } from './styleModel';
@@ -55,8 +56,11 @@ export interface ComposerState {
   /** The working document. The only field in the undo history. */
   style: StyleSpecification;
   view: MapView;
-  /** A lon/lat box the map should fit once (first layer added, zoom to layer). */
-  fitTo: BBox | null;
+  /**
+   * Where the map should go once: a lon/lat box to fit (first layer added, zoom to
+   * layer), or a centre and zoom (zoom in to where a large dataset is drawn).
+   */
+  fitTo: FitTarget | null;
   selection: Selection;
   /** docKey() at the last import/export/new map, for "unsaved changes". */
   savedKey: string | null;
@@ -91,7 +95,7 @@ export interface ComposerState {
   setBasemap: (source: SourceSpecification | null) => void;
   setView: (view: MapView) => void;
   setGlobe: (on: boolean) => void;
-  fit: (box: BBox) => void;
+  fit: (target: FitTarget) => void;
   consumeFit: () => void;
   select: (styleLayerId: string | null) => void;
   selectDeck: (deckId: string | null) => void;
@@ -107,6 +111,9 @@ export interface ComposerState {
   /** Restack data and deck.gl layers together (one undo step). */
   reorderStack: (dataIdsBottomToTop: string[], deck: DeckLayerSpec[]) => void;
 }
+
+/** A box to fit, or a camera centre and zoom. */
+export type FitTarget = BBox | { center: LonLat; zoom: number };
 
 /** What makes the map "changed": the document without the camera. */
 export function docKey(style: StyleSpecification): string {
@@ -304,7 +311,7 @@ export const useComposer = create<ComposerState>()(
       setBasemap: (source) => set((s) => ({ style: withBasemap(s.style, source) })),
       setView: (view) => set({ view }),
       setGlobe: (on) => set({ style: withGlobe(get().style, on) }),
-      fit: (box) => set({ fitTo: box }),
+      fit: (target) => set({ fitTo: target }),
       consumeFit: () => set({ fitTo: null }),
       select: (id) => set({ selection: id ? { kind: 'layer', id } : null }),
       selectDeck: (id) => set({ selection: id ? { kind: 'deck', id } : null }),

@@ -2,20 +2,26 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/components/ui/cn';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
-import { fetchGeoJson } from '@/data/features';
+import { fetchGeoJson, LARGE_URL_BYTES, probeSize } from '@/data/features';
 import { fetchFields, inferFields } from '@/data/fields';
-import { labelField, newDeckLayer } from '@/deck/defaults';
+import { labelField, newDeckLayer, withLargeDataZoom } from '@/deck/defaults';
 import { LAYER_TYPES } from '@/deck/layerTypes';
 import { columnText, textColumns } from '@/deck/seeds';
 import { DECK_LAYER_TYPES, type DeckLayerSpec, type DeckLayerType } from '@/deck/types';
-import { newId } from '@/document/meta';
+import { newId, sourceInfoOf, type SourceInfo } from '@/document/meta';
+import { announceOverview } from '@/features/add-layer/announceOverview';
+import { LargeFileAlert } from '@/features/add-layer/LargeFile';
 import { useComposer } from '@/features/composer/composerSlice';
 import { selectClass } from '@/features/composer/SymbologyEditor';
+
+import { loadGeoJson, sizeInfo } from '@/sources/build';
+import { getOverviewThreshold } from '@/sources/overview';
 
 import { useGeoJsonSources } from './useGeoJsonSources';
 
@@ -50,26 +56,68 @@ export function AddDeckDialog({
   const [source, setSource] = useState<string>('');
   const [url, setUrl] = useState('');
   const chosen = source || sources[0]?.[0] || '__url';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** The size of a large URL the user is asked about (bytes), or null. */
+  const [largeSize, setLargeSize] = useState<number | null>(null);
+
+  const create = async () => {
+    setLargeSize(null);
+    setBusy(true);
+    setError(null);
+    try {
+      const def = LAYER_TYPES[type];
+      let spec: DeckLayerSpec;
+      let info: SourceInfo | null;
+      if (chosen === '__url') {
+        const href = new URL(url.trim(), location.href).href;
+        // Read now (deck.gl shares the download): count the features, find the extent.
+        const fc = await loadGeoJson(href);
+        const id = newId('src');
+        info = {
+          kind: 'geojson-url',
+          title: href.split('/').pop() || href,
+          url: href,
+          ...sizeInfo(fc, getOverviewThreshold()),
+        };
+        spec = withLargeDataZoom(
+          await withLabelColumn(newDeckLayer(type, { source: id, title: def.label }), href),
+          info,
+        );
+        add(spec, { id, spec: { type: 'geojson', data: href }, info });
+      } else {
+        const title = sources.find(([id]) => id === chosen)?.[1];
+        info = sourceInfoOf(useComposer.getState().style, chosen);
+        spec = withLargeDataZoom(
+          await withLabelColumn(
+            newDeckLayer(type, { source: chosen, title: `${title ?? ''} · ${def.label}` }),
+          ),
+          info,
+        );
+        add(spec);
+      }
+      onOpenChange(false);
+      if (info && spec.minzoom !== undefined) announceOverview(info, { zoom: spec.minzoom });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
-    const def = LAYER_TYPES[type];
-    if (chosen === '__url') {
-      const href = new URL(url.trim(), location.href).href;
-      const id = newId('src');
-      add(await withLabelColumn(newDeckLayer(type, { source: id, title: def.label }), href), {
-        id,
-        spec: { type: 'geojson', data: href },
-        info: { kind: 'geojson-url', title: href.split('/').pop() || href, url: href },
-      });
-    } else {
-      const title = sources.find(([id]) => id === chosen)?.[1];
-      add(
-        await withLabelColumn(
-          newDeckLayer(type, { source: chosen, title: `${title ?? ''} · ${def.label}` }),
-        ),
-      );
+    if (chosen !== '__url') return create();
+    let href: string;
+    try {
+      href = new URL(url.trim(), location.href).href;
+    } catch {
+      return create(); // reports the bad URL
     }
-    onOpenChange(false);
+    setBusy(true);
+    const size = await probeSize(href);
+    setBusy(false);
+    if (size !== null && size > LARGE_URL_BYTES) setLargeSize(size);
+    else void create();
   };
 
   return (
@@ -115,7 +163,10 @@ export function AddDeckDialog({
               id="deck-source"
               className={cn(selectClass, 'w-full')}
               value={chosen}
-              onChange={(e) => setSource(e.target.value)}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setLargeSize(null);
+              }}
             >
               {sources.map(([id, title]) => (
                 <option key={id} value={id}>
@@ -132,14 +183,27 @@ export function AddDeckDialog({
                 type="url"
                 required
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setLargeSize(null);
+                }}
                 placeholder="https://…"
               />
             </Field>
           )}
-          <Button type="submit" disabled={chosen === '__url' && !url.trim()}>
-            {t('Add deck.gl layer')}
-          </Button>
+          {error && <Alert tone="error">{error}</Alert>}
+          {largeSize !== null ? (
+            <LargeFileAlert
+              size={largeSize}
+              loading={busy}
+              onLoad={() => void create()}
+              onCancel={() => setLargeSize(null)}
+            />
+          ) : (
+            <Button type="submit" loading={busy} disabled={chosen === '__url' && !url.trim()}>
+              {t('Add deck.gl layer')}
+            </Button>
+          )}
         </form>
       </DialogContent>
     </Dialog>
