@@ -45,8 +45,3 @@ graphify-out
 # Claude Code skills (installed locally via `npx skills`)
 .claude/skills/
 skills-lock.json
-
-# Large local test datasets (served by the dev server, never committed)
-public/big-points.geojson
-public/dc-trees.geojson
-public/dc-trees-slim.geojson
