@@ -229,6 +229,17 @@
               "url": { "type": "string" }
             }
           }
+        },
+        "feature_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "GeoJSON: how many features the data had when it was added."
+        },
+        "overview": {
+          "type": "object",
+          "description": "Large GeoJSON: below its layers' lowest minzoom the exported style draws only the extent (a derived `<source>__extent` source and layer).",
+          "required": ["minzoom"],
+          "properties": { "minzoom": { "type": "number", "minimum": 0, "maximum": 24 } }
         }
       }
     },

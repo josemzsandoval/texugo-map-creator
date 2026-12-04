@@ -24,6 +24,11 @@ export const sourceInfoSchema = z
     legends: z
       .array(z.object({ layer: z.string(), title: z.string(), url: z.string() }).passthrough())
       .optional(),
+    feature_count: z.number().int().nonnegative().optional(),
+    overview: z
+      .object({ minzoom: z.number().min(0).max(24) })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 

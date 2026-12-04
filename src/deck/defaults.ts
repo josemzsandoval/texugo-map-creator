@@ -1,6 +1,6 @@
 /** New deck.gl layer specs. */
 import type { LayerField } from '@/data/fields';
-import { newId } from '@/document/meta';
+import { newId, type SourceInfo } from '@/document/meta';
 
 import { LAYER_TYPES } from './layerTypes';
 import type { DeckLayerSpec, DeckLayerType } from './types';
@@ -19,6 +19,31 @@ export function newDeckLayer(
     opacity: 1,
     props: structuredClone(LAYER_TYPES[type].defaults),
   };
+}
+
+/**
+ * Layer types that draw a mark per feature (labels, icons, shapes, paths, arcs). On a
+ * large dataset (`SourceInfo.overview`) they start at the same zoom as its MapLibre
+ * layers. Scatterplots stay: deck.gl draws millions of points at once. Heatmap,
+ * hexagon and grid layers stay too: they summarize every feature, which is the
+ * overview a large dataset needs.
+ */
+export const PER_FEATURE_TYPES: ReadonlySet<DeckLayerType> = new Set<DeckLayerType>([
+  'GeoJsonLayer',
+  'TextLayer',
+  'IconLayer',
+  'PathLayer',
+  'ArcLayer',
+]);
+
+/** A new layer on a large dataset: per-feature types start at the dataset's zoom. */
+export function withLargeDataZoom(
+  spec: DeckLayerSpec,
+  info: Pick<SourceInfo, 'overview'> | null | undefined,
+): DeckLayerSpec {
+  const z = info?.overview?.minzoom;
+  if (!z || !PER_FEATURE_TYPES.has(spec.type) || spec.minzoom !== undefined) return spec;
+  return { ...spec, minzoom: z };
 }
 
 /** The field to label with: a name-like text field, else any text field, else any field. */

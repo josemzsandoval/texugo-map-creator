@@ -60,6 +60,14 @@ export interface SourceInfo {
   inner_layers?: InnerLayer[];
   /** WMS: one legend image per layer (LegendURL or GetLegendGraphic). */
   legends?: SourceLegend[];
+  /** GeoJSON: how many features the data had when it was added. */
+  feature_count?: number;
+  /**
+   * Large GeoJSON: below its layers' lowest minzoom the map draws only the extent
+   * (a derived rectangle, see src/document/compile.ts). `minzoom` is the zoom the
+   * layers were given when the source was added.
+   */
+  overview?: { minzoom: number };
 }
 
 /** A legend image of a map service layer. */

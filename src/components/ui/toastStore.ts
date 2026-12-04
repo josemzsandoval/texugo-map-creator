@@ -11,7 +11,7 @@ export interface ToastItem {
   id: number;
   title: string;
   description?: string;
-  tone?: 'info' | 'success' | 'error';
+  tone?: 'info' | 'success' | 'warning' | 'error';
   /** A button in the toast (e.g. Undo); clicking it closes the toast. */
   action?: ToastAction;
   /** Called once when the toast goes away (timeout, swipe, action or `dismiss`). */

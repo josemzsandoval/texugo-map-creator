@@ -13,6 +13,7 @@ import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Segmented } from '@/components/ui/Segmented';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
+import { LARGE_URL_BYTES, probeSize } from '@/data/features';
 import { useComposer } from '@/features/composer/composerSlice';
 import type { AddableSource } from '@/features/composer/styleModel';
 import { selectClass } from '@/features/composer/SymbologyEditor';
@@ -26,6 +27,7 @@ import {
   rasterXyz,
   SourceError,
   tileJson,
+  TooManyFeaturesError,
   vectorXyz,
   wfsCapabilities,
   wfsSource,
@@ -35,6 +37,11 @@ import {
   type OgcCollection,
   type ServiceLayer,
 } from '@/sources/build';
+import { getOverviewThreshold, setOverviewThreshold } from '@/sources/overview';
+
+import { announceOverview } from './announceOverview';
+import { addAsDeckLayer } from './deckFallback';
+import { LargeFileAlert } from './LargeFile';
 
 function errorText(e: unknown): string {
   if (e instanceof SourceError || e instanceof Error) return e.message;
@@ -46,12 +53,17 @@ function useAdder(onDone: () => void) {
   const add = useComposer((s) => s.addSource);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = async (build: () => Promise<AddableSource> | AddableSource) => {
+  const run = async (
+    build: () => Promise<AddableSource> | AddableSource,
+    after?: (added: AddableSource) => void,
+  ) => {
     setBusy(true);
     setError(null);
     try {
-      add(await build());
+      const added = await build();
+      add(added);
       onDone();
+      after?.(added);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -89,18 +101,59 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  // Kept as typed; parsed when loading (so the field can be cleared and retyped).
+  const [threshold, setThreshold] = useState(() => String(getOverviewThreshold()));
+  const [probing, setProbing] = useState(false);
+  /** The size of a large URL the user is asked about (bytes), or null. */
+  const [largeSize, setLargeSize] = useState<number | null>(null);
+  /** A URL with more features than map layers can draw: offer deck.gl. */
+  const [tooMany, setTooMany] = useState<TooManyFeaturesError | null>(null);
+  const reset = () => {
+    setLargeSize(null);
+    setTooMany(null);
+  };
+
+  const load = () => {
+    reset();
+    const n = Math.round(Number(threshold));
+    const overviewThreshold = Number.isFinite(n) && n >= 1 ? n : getOverviewThreshold();
+    const opts = { overviewThreshold };
+    if (mode === 'url') setOverviewThreshold(overviewThreshold);
+    void run(
+      () =>
+        mode === 'url'
+          ? geojsonFromUrl(url, title, opts).catch((e: unknown) => {
+              if (e instanceof TooManyFeaturesError) setTooMany(e);
+              throw e;
+            })
+          : geojsonFromFile(file as File, opts),
+      (added) => announceOverview(added.info),
+    );
+  };
+
+  const submit = async () => {
+    if (mode !== 'url') return load();
+    let href: string;
+    try {
+      href = new URL(url.trim(), location.href).href;
+    } catch {
+      return load(); // the builder reports the bad URL
+    }
+    setProbing(true);
+    const size = await probeSize(href);
+    setProbing(false);
+    if (size !== null && size > LARGE_URL_BYTES) setLargeSize(size);
+    else load();
+  };
+
   return (
-    <Form
-      error={error}
-      onSubmit={() =>
-        void run(() =>
-          mode === 'url' ? geojsonFromUrl(url, title) : geojsonFromFile(file as File),
-        )
-      }
-    >
+    <Form error={tooMany ? null : error} onSubmit={() => void submit()}>
       <Segmented
         value={mode}
-        onChange={setMode}
+        onChange={(m) => {
+          setMode(m);
+          reset();
+        }}
         options={[
           { value: 'url', label: t('From a URL') },
           { value: 'file', label: t('From a file') },
@@ -120,18 +173,40 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
               required
               placeholder="https://example.org/data.geojson"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                reset();
+              }}
             />
           </Field>
           <Field id="gj-title" label={t('Title (optional)')}>
             <Input id="gj-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field
+            id="gj-threshold"
+            label={t('Large dataset threshold (features)')}
+            hint={t(
+              'Datasets with at least this many features are drawn from a closer zoom level; further out the map shows their extent.',
+            )}
+          >
+            <Input
+              id="gj-threshold"
+              type="number"
+              min={1}
+              step={1}
+              required
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
           </Field>
         </>
       ) : (
         <Field
           id="gj-file"
           label={t('GeoJSON file')}
-          hint={t('The data is embedded in the map file (up to 20 MB).')}
+          hint={t(
+            'The data is embedded in the map file (up to 5 MB). Host larger files and add them by URL.',
+          )}
         >
           <Input
             id="gj-file"
@@ -141,9 +216,36 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
           />
         </Field>
       )}
-      <Button type="submit" loading={busy} disabled={mode === 'url' ? !url.trim() : !file}>
-        {t('Add layer')}
-      </Button>
+      {tooMany ? (
+        <Alert tone="warning" title={t('Too many records')}>
+          <p>{tooMany.message}</p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                addAsDeckLayer(tooMany);
+                onDone();
+              }}
+            >
+              {t('Draw with deck.gl')}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={reset}>
+              {t('Cancel')}
+            </Button>
+          </div>
+        </Alert>
+      ) : largeSize !== null ? (
+        <LargeFileAlert size={largeSize} onLoad={load} onCancel={() => setLargeSize(null)} />
+      ) : (
+        <Button
+          type="submit"
+          loading={busy || probing}
+          disabled={mode === 'url' ? !url.trim() : !file}
+        >
+          {t('Add layer')}
+        </Button>
+      )}
     </Form>
   );
 }
