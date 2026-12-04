@@ -5,6 +5,11 @@
  * The map draws `compileStyle(doc)`, the same style the export writes. Changes are
  * applied as a diff between the previous and the next compiled style (style-spec
  * `diff`), so the deck.gl layers interleaved into the map are left alone.
+ *
+ * One difference: GeoJSON sources no MapLibre layer draws (the data of deck.gl layers)
+ * are left out. deck.gl reads them from the app's own copy (src/data/features.ts);
+ * MapLibre would load and index them again in its worker and send all the data back
+ * to the page, which freezes it for minutes with millions of features.
  */
 import type { MapboxOverlay } from '@deck.gl/mapbox';
 import { diff } from '@maplibre/maplibre-gl-style-spec';
@@ -31,8 +36,19 @@ const IGNORED = new Set([
   'setProjection',
 ]);
 
+/** A compiled style without the GeoJSON sources no layer of the map uses. */
+export function mapStyle(style: StyleSpecification): StyleSpecification {
+  const used = new Set(style.layers.map((l) => (l as { source?: string }).source));
+  const entries = Object.entries(style.sources);
+  const kept = entries.filter(([id, src]) => src.type !== 'geojson' || used.has(id));
+  return kept.length === entries.length ? style : { ...style, sources: Object.fromEntries(kept) };
+}
+
 export class LiveMap {
+  /** What the map draws: `mapStyle(compiled)`. */
   private current: StyleSpecification;
+  /** The whole compiled style (deck.gl layers find their sources here). */
+  private compiled: StyleSpecification;
   private doc: StyleSpecification;
   private deckZoomDependent = false;
   private lastDeckZoom = -1;
@@ -44,7 +60,8 @@ export class LiveMap {
     private readonly onDeckErrors: (errors: Record<string, string>) => void,
   ) {
     this.doc = doc;
-    this.current = compileStyle(doc);
+    this.compiled = compileStyle(doc);
+    this.current = mapStyle(this.compiled);
     this.loadImages(doc);
     this.syncDeck();
     map.on('zoomend', this.onZoom);
@@ -52,7 +69,7 @@ export class LiveMap {
 
   /** The style the map was created with. */
   static initialStyle(doc: StyleSpecification): StyleSpecification {
-    return compileStyle(doc);
+    return mapStyle(compileStyle(doc));
   }
 
   private onZoom = () => {
@@ -70,7 +87,8 @@ export class LiveMap {
   sync(doc: StyleSpecification): void {
     const prevDoc = this.doc;
     this.doc = doc;
-    const next = compileStyle(doc);
+    this.compiled = compileStyle(doc);
+    const next = mapStyle(this.compiled);
     this.loadImages(doc);
     let rebuilt = false;
     for (const { command, args } of diff(this.current, next)) {
@@ -104,7 +122,7 @@ export class LiveMap {
   /** Rebuild the deck.gl layers (they diff their own props and keep their data). */
   syncDeck(): void {
     const zoom = this.map.getZoom();
-    const built = buildDeckLayers(deckLayersOf(this.doc), this.current, zoom);
+    const built = buildDeckLayers(deckLayersOf(this.doc), this.compiled, zoom);
     this.deckZoomDependent = built.zoomDependent;
     this.lastDeckZoom = Math.round(zoom * 4);
     this.overlay.setProps({ layers: built.layers });

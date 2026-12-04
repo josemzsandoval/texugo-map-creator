@@ -10,24 +10,34 @@
  *   <id>__icon      image markers (symbol layer)
  *   <id>__outline   polygon stroke (line layer)
  *   <id>__label     labels (symbol layer), plus `glyphs`
+ *   <src>__extent   large GeoJSON (`SourceInfo.overview`): the dataset's extent as a
+ *                   translucent rectangle (own source and fill layer), drawn below
+ *                   the lowest minzoom of the source's layers, where they are not
  *
+ * Derived sources are the `__extent` ones, referenced only by derived layers.
  * Derived layers are tagged `metadata.texugo_map_creator.derived`. `decompileStyle` removes
  * them and unwraps the opacity products, so import(export(doc)) gives the document back.
  * The live map draws the compiled style too, so what you see is what you export.
  */
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 
-import { isDataLayer, isVectorLayer } from '@/map/styleDoc';
+import { dataLayers, isDataLayer, isVectorLayer } from '@/map/styleDoc';
+import { extentPolygon } from '@/sources/overview';
 import type { DataStyleLayer, VectorStyleLayer } from '@/map/types';
 import { GLYPHS_URL, labelLayerFor } from '@/symbology/labels';
 import { iconLayerFor, markerOf } from '@/symbology/markers';
 import { polygonStroke } from '@/symbology/stroke';
 
-import { META_KEY } from './meta';
+import { META_KEY, mapMetaOf } from './meta';
 
 export const ICON_SUFFIX = '__icon';
 export const OUTLINE_SUFFIX = '__outline';
 export const LABEL_SUFFIX = '__label';
+export const EXTENT_SUFFIX = '__extent';
+/** The extent preview's look: a neutral slate that reads on light and dark basemaps. */
+export const EXTENT_FILL = '#64748b';
+export const EXTENT_OUTLINE = '#334155';
+export const EXTENT_OPACITY = 0.25;
 const DERIVED = { [META_KEY]: { derived: true } };
 
 /** The opacity paint properties of each managed layer type. */
@@ -154,9 +164,58 @@ export function isDerivedLayer(l: LayerSpecification): boolean {
   return m?.[META_KEY]?.derived === true;
 }
 
+interface ExtentPreview {
+  /** The id of the source's top data layer: the preview goes right above it. */
+  after: string;
+  source: SourceSpecification;
+  layer: LayerSpecification;
+}
+
+/**
+ * The extent previews of large GeoJSON sources, by source id. Drawn below the lowest
+ * minzoom of the source's layers (so it follows edits of their zoom range); none
+ * when a layer draws from zoom 0, and hidden when every layer is hidden.
+ */
+function extentPreviews(doc: StyleSpecification): Map<string, ExtentPreview> {
+  const out = new Map<string, ExtentPreview>();
+  const layers = dataLayers(doc);
+  for (const [srcId, info] of Object.entries(mapMetaOf(doc).sources ?? {})) {
+    if (!info.overview || !info.extent || !doc.sources[srcId]) continue;
+    const group = layers.filter((l) => l.metadata.texugo_map_creator.layer_id === srcId);
+    const top = group.at(-1);
+    if (!top) continue;
+    const below = Math.min(...group.map((l) => (l as { minzoom?: number }).minzoom ?? 0));
+    if (!(below > 0)) continue;
+    const hidden = group.every(
+      (l) => (l.layout as { visibility?: string } | undefined)?.visibility === 'none',
+    );
+    const id = srcId + EXTENT_SUFFIX;
+    out.set(srcId, {
+      after: top.id,
+      source: { type: 'geojson', data: extentPolygon(info.extent) },
+      layer: {
+        id,
+        type: 'fill',
+        source: id,
+        maxzoom: below,
+        paint: {
+          'fill-color': EXTENT_FILL,
+          'fill-opacity': EXTENT_OPACITY,
+          'fill-outline-color': EXTENT_OUTLINE,
+        },
+        ...(hidden ? { layout: { visibility: 'none' } } : {}),
+        metadata: DERIVED,
+      } as LayerSpecification,
+    });
+  }
+  return out;
+}
+
 /** The plain MapLibre style for a working document (export, and the live map). */
 export function compileStyle(doc: StyleSpecification): StyleSpecification {
   const layers: LayerSpecification[] = [];
+  const previews = extentPreviews(doc);
+  const previewAfter = new Map([...previews.values()].map((p) => [p.after, p.layer]));
   let anyLabel = false;
   for (const l of doc.layers) {
     if (isDerivedLayer(l)) continue; // stale copies from an imported file
@@ -166,7 +225,11 @@ export function compileStyle(doc: StyleSpecification): StyleSpecification {
     }
     const paint = scaledPaint(l);
     layers.push((paint ? { ...l, paint } : l) as LayerSpecification);
-    if (!isVectorLayer(l)) continue;
+    const preview = previewAfter.get(l.id);
+    if (!isVectorLayer(l)) {
+      if (preview) layers.push(preview);
+      continue;
+    }
     const opacity = getOpacity(l);
     const marker = l.type === 'circle' ? markerOf(l) : null;
     const helpers = [
@@ -176,14 +239,31 @@ export function compileStyle(doc: StyleSpecification): StyleSpecification {
     ];
     if (helpers[2]) anyLabel = true;
     for (const h of helpers) if (h) layers.push(h);
+    if (preview) layers.push(preview);
   }
   const out: StyleSpecification = { ...doc, layers };
+  if (previews.size) {
+    out.sources = { ...doc.sources };
+    for (const [srcId, p] of previews) out.sources[srcId + EXTENT_SUFFIX] = p.source;
+  }
   if (anyLabel && !out.glyphs) out.glyphs = GLYPHS_URL;
   return out;
 }
 
 /** The working document for an exported (or hand-written) style. */
 export function decompileStyle(style: StyleSpecification): StyleSpecification {
+  // The extent previews' sources: `__extent` ones that only derived layers draw.
+  const derivedSources = new Set<string>();
+  for (const l of style.layers) {
+    const src = (l as { source?: string }).source;
+    if (isDerivedLayer(l) && src?.endsWith(EXTENT_SUFFIX)) derivedSources.add(src);
+  }
+  for (const l of style.layers) {
+    if (!isDerivedLayer(l)) derivedSources.delete((l as { source?: string }).source ?? '');
+  }
+  const sources = derivedSources.size
+    ? Object.fromEntries(Object.entries(style.sources).filter(([id]) => !derivedSources.has(id)))
+    : style.sources;
   const layers = style.layers
     .filter((l) => !isDerivedLayer(l))
     .map((l) => {
@@ -191,5 +271,5 @@ export function decompileStyle(style: StyleSpecification): StyleSpecification {
       const paint = unscaledPaint(l);
       return (paint ? { ...l, paint } : l) as LayerSpecification;
     });
-  return { ...style, layers };
+  return { ...style, sources, layers };
 }

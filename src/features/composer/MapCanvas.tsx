@@ -14,7 +14,7 @@ import { applyScene } from '@/map/scene';
 import { dataLayers } from '@/map/styleDoc';
 import { markerUrlOf, ensureMarkerImages } from '@/symbology/markers';
 
-import { useComposer } from './composerSlice';
+import { useComposer, type FitTarget } from './composerSlice';
 import { LiveMap } from './liveMap';
 
 // `pmtiles://…` sources (once per page).
@@ -26,6 +26,13 @@ const DERIVED_RE = new RegExp(`(${ICON_SUFFIX}|${OUTLINE_SUFFIX}|${LABEL_SUFFIX}
 /** The data layer a (possibly derived) map layer id belongs to. */
 function baseLayerId(id: string): string {
   return id.replace(DERIVED_RE, '');
+}
+
+/** Fit a box (up to zoom 16), or go to a centre and zoom. */
+function goTo(map: maplibregl.Map, target: FitTarget, instant: boolean): void {
+  const duration = instant ? { duration: 0 } : {};
+  if (Array.isArray(target)) map.fitBounds(target, { padding: 40, maxZoom: 16, ...duration });
+  else map.easeTo({ center: target.center, zoom: target.zoom, ...duration });
 }
 
 /**
@@ -90,13 +97,13 @@ export function MapCanvas({
       unsub = useComposer.subscribe((s, prev) => {
         if (s.style !== prev.style) live?.sync(s.style);
         if (s.fitTo && s.fitTo !== prev.fitTo) {
-          map.fitBounds(s.fitTo, { padding: 40, maxZoom: 16 });
+          goTo(map, s.fitTo, false);
           useComposer.getState().consumeFit();
         }
       });
       const pending = useComposer.getState().fitTo;
       if (pending) {
-        map.fitBounds(pending, { padding: 40, maxZoom: 16, duration: 0 });
+        goTo(map, pending, true);
         useComposer.getState().consumeFit();
       }
     });

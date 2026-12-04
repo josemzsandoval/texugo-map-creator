@@ -46,6 +46,32 @@ export function fetchGeoJson(url: string): Promise<GeoCollection> {
   return p;
 }
 
+/** URLs larger than this (when the server says) ask before downloading. */
+export const LARGE_URL_BYTES = 100 * 1024 * 1024;
+/**
+ * GeoJSON larger than this can't be read by a browser at all: the text must fit in
+ * one string, and Chrome's longest is about 512 MB (the download fails, often as a
+ * bare "Failed to fetch").
+ */
+export const MAX_BROWSER_BYTES = 512 * 1024 * 1024;
+
+/**
+ * The size of a URL in bytes, from a HEAD request's Content-Length, before
+ * downloading it. Null when unknown: no answer, or no length (compressed or
+ * chunked responses often leave it out).
+ */
+export async function probeSize(url: string): Promise<number | null> {
+  try {
+    // A server that never answers HEAD must not block adding the layer.
+    const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const n = Number(res.headers.get('Content-Length'));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Forget cached URLs (tests, or "reload"). */
 export function clearGeoJsonCache(): void {
   cache.clear();

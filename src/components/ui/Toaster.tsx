@@ -1,3 +1,4 @@
+import { Warning } from '@phosphor-icons/react';
 import * as ToastPrimitive from '@radix-ui/react-toast';
 
 import { cn } from './cn';
@@ -6,6 +7,7 @@ import { useToastStore } from './toastStore';
 const TONES = {
   info: 'border-l-slate-400',
   success: 'border-l-accent',
+  warning: 'border-l-amber-400',
   error: 'border-l-danger',
 } as const;
 
@@ -25,7 +27,12 @@ export function Toaster() {
             TONES[t.tone ?? 'info'],
           )}
         >
-          <ToastPrimitive.Title className="text-sm font-medium">{t.title}</ToastPrimitive.Title>
+          <ToastPrimitive.Title className="flex items-center gap-1.5 text-sm font-medium">
+            {t.tone === 'warning' && (
+              <Warning aria-hidden weight="fill" className="size-4 shrink-0 text-amber-500" />
+            )}
+            {t.title}
+          </ToastPrimitive.Title>
           {t.description && (
             <ToastPrimitive.Description className="mt-0.5 text-sm text-fg-muted">
               {t.description}

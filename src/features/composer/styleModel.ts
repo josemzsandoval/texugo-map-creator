@@ -39,6 +39,8 @@ export interface NewLayer {
   /** Mixed GeoJSON: draw only this geometry kind. */
   geometry?: GeometryKind;
   color?: string;
+  /** Draw from this zoom on (large datasets). */
+  minzoom?: number;
 }
 
 /** What the add-layer dialog hands over: a source, how it was added, and its first layers. */
@@ -97,6 +99,7 @@ export function newStyleLayer(sourceId: string, id: string, l: NewLayer): DataSt
     source: sourceId,
     ...(l.source_layer ? { 'source-layer': l.source_layer } : {}),
     ...(l.geometry ? { filter: geometryFilter(l.geometry) } : {}),
+    ...(l.minzoom ? { minzoom: l.minzoom } : {}),
     paint: defaultPaint(l.type, color),
     metadata: {
       [META_KEY]: {
