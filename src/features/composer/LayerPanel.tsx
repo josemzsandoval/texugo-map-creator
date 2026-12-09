@@ -41,6 +41,7 @@ import {
 import { deckLegend } from '@/deck/legend';
 import { LAYER_TYPES } from '@/deck/layerTypes';
 import type { DeckLayerSpec } from '@/deck/types';
+import { OpenTableButton } from '@/features/attribute-table/OpenTableButton';
 import { AddDeckDialog } from '@/features/deck-editor/AddDeckDialog';
 import { addTextLayerFrom, canLabel } from '@/features/deck-editor/textLayer';
 import { dataLayers, isDataLayer, swatchColor } from '@/map/styleDoc';
@@ -208,6 +209,9 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         >
           {title}
         </button>
+        {!member && sl.type !== 'raster' && sourceSpec?.type === 'geojson' && (
+          <OpenTableButton target={{ kind: 'layer', id: sl.id }} title={title} />
+        )}
         {!member && onZoomTo && layerExtent(info?.extent ?? null) && (
           <ZoomToLayerButton
             title={title}
@@ -483,6 +487,9 @@ function DeckRow({
   const select = useComposer((s) => s.selectDeck);
   const update = useComposer((s) => s.updateDeckLayer);
   const remove = useComposer((s) => s.removeDeckLayer);
+  const deckSourceType = useComposer((s) =>
+    spec.source ? s.style.sources[spec.source]?.type : null,
+  );
   const visible = spec.visible !== false;
   const typeLabel = LAYER_TYPES[spec.type]?.label ?? spec.type;
   const title = spec.title || typeLabel;
@@ -545,6 +552,9 @@ function DeckRow({
           <Warning aria-label={error} className="h-4 w-4 shrink-0 text-red-600">
             <title>{error}</title>
           </Warning>
+        )}
+        {(spec.data || deckSourceType === 'geojson') && (
+          <OpenTableButton target={{ kind: 'deck', id: spec.id }} title={title} />
         )}
         {canLabel(spec) && (
           <button
