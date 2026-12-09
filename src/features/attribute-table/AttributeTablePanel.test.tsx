@@ -1,0 +1,173 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useComposer } from '@/features/composer/composerSlice';
+import { LayerPanel } from '@/features/composer/LayerPanel';
+import type { GeoFeature } from '@/map/types';
+
+import { AttributeTablePanel } from './AttributeTablePanel';
+import { useTable } from './tableSlice';
+
+const pt = (x: number, y: number, name: string, pop: number): GeoFeature => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: [x, y] },
+  properties: { name, pop },
+});
+
+function addCities(): string {
+  const [id] = useComposer.getState().addSource({
+    id: 'cities',
+    source: {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: [pt(10, 20, 'Lisbon', 500), pt(30, 40, 'Porto', 200), pt(50, 60, 'Braga', 100)],
+      },
+    },
+    info: { kind: 'geojson-file', title: 'Cities' },
+    layers: [{ type: 'circle' }],
+  });
+  return id as string;
+}
+
+// The virtualized grid only draws rows that fit its (measured) box; jsdom has no layout.
+const size = { configurable: true, get: () => 400 };
+let restore: Array<() => void> = [];
+beforeAll(() => {
+  for (const prop of ['offsetHeight', 'offsetWidth', 'clientHeight', 'clientWidth'] as const) {
+    const orig = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+    Object.defineProperty(HTMLElement.prototype, prop, size);
+    restore.push(() => orig && Object.defineProperty(HTMLElement.prototype, prop, orig));
+  }
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 400,
+    bottom: 400,
+    width: 400,
+    height: 400,
+    toJSON: () => ({}),
+  });
+  restore.push(() => rect.mockRestore());
+});
+afterAll(() => {
+  restore.forEach((r) => r());
+  restore = [];
+});
+
+function grid() {
+  return screen.getByTestId('attribute-grid');
+}
+
+/** Wait for the records to load, then find a cell. */
+async function cell(text: string) {
+  return within(await screen.findByTestId('attribute-grid')).findByText(text);
+}
+
+describe('attribute table panel', () => {
+  let id = '';
+  beforeEach(() => {
+    useComposer.getState().newMap();
+    useTable.setState({ expanded: false, tabs: [], active: null, selection: {}, highlight: [] });
+    id = addCities();
+  });
+
+  it('is collapsed by default', () => {
+    render(<AttributeTablePanel />);
+    expect(screen.getByTestId('attribute-table')).toHaveAttribute('data-expanded', 'false');
+    expect(screen.queryByTestId('attribute-grid')).toBeNull();
+  });
+
+  it('opens from the layer list table icon', async () => {
+    render(
+      <>
+        <LayerPanel onAdd={() => {}} />
+        <AttributeTablePanel />
+      </>,
+    );
+    const row = document.querySelector(`[data-style-layer="${id}"]`) as HTMLElement;
+    const button = within(row).getByTestId('open-table');
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('attribute-table')).toHaveAttribute('data-expanded', 'true');
+    expect(await cell('Lisbon')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cities' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('has no table icon on raster layers', () => {
+    const [rid] = useComposer.getState().addSource({
+      id: 'img',
+      source: { type: 'raster', tiles: ['https://t/{z}/{x}/{y}.png'], tileSize: 256 },
+      info: { kind: 'raster-xyz', title: 'Imagery' },
+      layers: [{ type: 'raster' }],
+    } as never);
+    render(<LayerPanel onAdd={() => {}} />);
+    const row = document.querySelector(`[data-style-layer="${rid}"]`) as HTMLElement;
+    expect(within(row).queryByTestId('open-table')).toBeNull();
+  });
+
+  it('selects, zooms to and clears the selection', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await userEvent.click(await cell('Porto'));
+    expect(screen.getByTestId('table-count')).toHaveTextContent('1 of 3 selected');
+    expect(useTable.getState().highlight).toHaveLength(1);
+
+    await userEvent.click(within(grid()).getByRole('checkbox', { name: /record 3/ }));
+    expect(screen.getByTestId('table-count')).toHaveTextContent('2 of 3 selected');
+
+    await userEvent.click(screen.getByTestId('zoom-selected'));
+    expect(useComposer.getState().fitTo).toEqual([30, 40, 50, 60]);
+
+    await userEvent.click(screen.getByTestId('clear-selection'));
+    expect(screen.getByTestId('table-count')).toHaveTextContent('0 of 3 selected');
+    expect(useTable.getState().highlight).toHaveLength(0);
+  });
+
+  it('selects all, inverts and shows only selected', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    await userEvent.click(within(grid()).getByText('Lisbon'));
+    await userEvent.click(screen.getByTestId('invert-selection'));
+    expect(screen.getByTestId('table-count')).toHaveTextContent('2 of 3 selected');
+    await userEvent.click(screen.getByTestId('selected-only'));
+    expect(within(grid()).queryByText('Lisbon')).toBeNull();
+    expect(screen.getByTestId('table-count')).toHaveTextContent('2 shown');
+    await userEvent.click(screen.getByTestId('selected-only'));
+    await userEvent.click(screen.getByTestId('select-all'));
+    expect(screen.getByTestId('table-count')).toHaveTextContent('3 of 3 selected');
+  });
+
+  it('searches and sorts', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    await userEvent.type(screen.getByTestId('table-search'), 'por');
+    await waitFor(() => expect(within(grid()).queryByText('Lisbon')).toBeNull());
+    expect(within(grid()).getByText('Porto')).toBeInTheDocument();
+    await userEvent.clear(screen.getByTestId('table-search'));
+    await waitFor(() => expect(within(grid()).getByText('Lisbon')).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: 'name' }));
+    const names = () =>
+      within(grid())
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => r.querySelectorAll('[role="gridcell"]')[3]?.textContent);
+    expect(names()).toEqual(['Braga', 'Lisbon', 'Porto']);
+  });
+
+  it('closes the tab when its layer is removed', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    act(() => useComposer.getState().removeLayer(id));
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getByText(/Click the table icon/)).toBeInTheDocument();
+  });
+});

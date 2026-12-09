@@ -36,12 +36,25 @@ const IGNORED = new Set([
   'setProjection',
 ]);
 
-/** A compiled style without the GeoJSON sources no layer of the map uses. */
+/**
+ * A compiled style without the GeoJSON sources no layer of the map uses. GeoJSON
+ * sources get `generateId`, so a feature clicked on the map is known by its position
+ * in the source (the attribute table's record).
+ */
 export function mapStyle(style: StyleSpecification): StyleSpecification {
   const used = new Set(style.layers.map((l) => (l as { source?: string }).source));
-  const entries = Object.entries(style.sources);
-  const kept = entries.filter(([id, src]) => src.type !== 'geojson' || used.has(id));
-  return kept.length === entries.length ? style : { ...style, sources: Object.fromEntries(kept) };
+  const sources: StyleSpecification['sources'] = {};
+  let changed = false;
+  for (const [id, src] of Object.entries(style.sources)) {
+    if (src.type !== 'geojson') sources[id] = src;
+    else if (!used.has(id)) changed = true;
+    else if (src.generateId) sources[id] = src;
+    else {
+      sources[id] = { ...src, generateId: true };
+      changed = true;
+    }
+  }
+  return changed ? { ...style, sources } : style;
 }
 
 export class LiveMap {
