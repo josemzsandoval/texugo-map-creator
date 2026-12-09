@@ -40,6 +40,7 @@ import { BasemapMenu } from './BasemapMenu';
 import { exportStyle, isDirty, mapTitle, useComposer } from './composerSlice';
 import { LayerPanel } from './LayerPanel';
 import { LayerSidePanel } from './LayerSidePanel';
+import { AttributeTablePanel } from '@/features/attribute-table/AttributeTablePanel';
 import { MapCanvas } from './MapCanvas';
 import { SceneSection } from './SceneSection';
 
@@ -241,8 +242,11 @@ export function ComposerPage() {
           <LayerPanel onAdd={() => setAddOpen(true)} onZoomTo={onZoomTo} deckErrors={deckErrors} />
           <SceneSection />
         </aside>
-        <div className="relative min-h-0 min-w-0 flex-1">
-          <MapCanvas docVersion={docVersion} onDeckErrors={setDeckErrors} />
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1">
+            <MapCanvas docVersion={docVersion} onDeckErrors={setDeckErrors} />
+          </div>
+          <AttributeTablePanel />
         </div>
         {selectedLayer && (
           <LayerSidePanel

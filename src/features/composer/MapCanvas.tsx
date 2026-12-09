@@ -7,10 +7,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { setCurrentMap } from '@/data/mapRef';
+import { indexOfObject, tabKey, useTable } from '@/features/attribute-table/tableSlice';
 import { ICON_SUFFIX, LABEL_SUFFIX, OUTLINE_SUFFIX } from '@/document/compile';
 import { deckLayersOf, mapMetaOf } from '@/document/meta';
 import { IdentifyPopup, type IdentifyHit } from '@/map/IdentifyPopup';
 import { applyScene } from '@/map/scene';
+import { ensureSelectionLayers, setSelectionFeatures } from '@/map/selectionHighlight';
 import { dataLayers } from '@/map/styleDoc';
 import { markerUrlOf, ensureMarkerImages } from '@/symbology/markers';
 
@@ -26,6 +28,19 @@ const DERIVED_RE = new RegExp(`(${ICON_SUFFIX}|${OUTLINE_SUFFIX}|${LABEL_SUFFIX}
 /** The data layer a (possibly derived) map layer id belongs to. */
 function baseLayerId(id: string): string {
   return id.replace(DERIVED_RE, '');
+}
+
+/** The map's visible box, for the attribute table's "In map view". */
+function publishBounds(map: maplibregl.Map): void {
+  const b = map.getBounds();
+  useTable.getState().setMapBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+}
+
+/** A record clicked on the map, when its layer's attribute table is open. */
+function selectInTable(key: string, index: number | null, o: MouseEvent): void {
+  const table = useTable.getState();
+  if (index === null || !table.tabs.some((x) => tabKey(x) === key)) return;
+  table.selectFromMap(key, index, o.shiftKey || o.ctrlKey || o.metaKey);
 }
 
 /** Fit a box (up to zoom 16), or go to a centre and zoom. */
@@ -88,14 +103,24 @@ export function MapCanvas({
 
     let live: LiveMap | null = null;
     let unsub: () => void = () => undefined;
+    let unsubTable: () => void = () => undefined;
     map.on('load', () => {
       // The map was created from `style`; catch up with edits made while it loaded.
       live = new LiveMap(map, overlay, style, (e) => onDeckErrorsRef.current(e));
       applyScene(map, style);
       live.sync(useComposer.getState().style);
       setCurrentMap(map);
+      ensureSelectionLayers(map);
+      setSelectionFeatures(map, useTable.getState().highlight);
+      publishBounds(map);
+      unsubTable = useTable.subscribe((s, prev) => {
+        if (s.highlight !== prev.highlight) setSelectionFeatures(map, s.highlight);
+      });
       unsub = useComposer.subscribe((s, prev) => {
-        if (s.style !== prev.style) live?.sync(s.style);
+        if (s.style !== prev.style) {
+          live?.sync(s.style);
+          ensureSelectionLayers(map); // new layers go on top: keep the selection above them
+        }
         if (s.fitTo && s.fitTo !== prev.fitTo) {
           goTo(map, s.fitTo, false);
           useComposer.getState().consumeFit();
@@ -108,7 +133,9 @@ export function MapCanvas({
       }
     });
 
-    map.on('click', (e) => {
+    /** Identify (popup) and select in the attribute table what is under a point. */
+    const identify = (point: maplibregl.Point, lngLat: maplibregl.LngLat, o: MouseEvent) => {
+      const e = { point, lngLat };
       const doc = useComposer.getState().style;
       const meta = mapMetaOf(doc);
       // deck.gl first: it draws on top (or between) the MapLibre layers.
@@ -119,6 +146,10 @@ export function MapCanvas({
         const properties =
           obj.properties ??
           (typeof obj.count === 'number' ? { count: obj.count } : (obj as Record<string, unknown>));
+        if (spec) {
+          const key = tabKey({ kind: 'deck', id: spec.id });
+          selectInTable(key, indexOfObject(key, picked.object as object), o);
+        }
         setHit({
           title: spec?.title ?? picked.layer?.id ?? 'deck.gl',
           subtitle: 'deck.gl',
@@ -139,6 +170,8 @@ export function MapCanvas({
         popup.remove();
         return;
       }
+      // GeoJSON sources have `generateId` on the live map: the id is the record's position.
+      if (typeof f.id === 'number') selectInTable(tabKey({ kind: 'layer', id: sl.id }), f.id, o);
       const info = meta.sources?.[sl.metadata.texugo_map_creator.layer_id];
       setHit({
         title: info?.title ?? sl.id,
@@ -147,9 +180,21 @@ export function MapCanvas({
         lngLat: [e.lngLat.lng, e.lngLat.lat],
       });
       popup.setLngLat(e.lngLat).addTo(map);
+    };
+
+    map.on('click', (e) => identify(e.point, e.lngLat, e.originalEvent));
+    // Shift starts a box zoom, which swallows the click: a Shift-click without a drag
+    // ends as `boxzoomcancel`. Treat it as a click, so Shift adds to the selection.
+    map.on('boxzoomcancel', (e: { originalEvent?: Event }) => {
+      const o = e.originalEvent;
+      if (!(o instanceof MouseEvent)) return; // Escape, not a click
+      const r = map.getCanvasContainer().getBoundingClientRect();
+      const point = new maplibregl.Point(o.clientX - r.left, o.clientY - r.top);
+      identify(point, map.unproject(point), o);
     });
 
     map.on('moveend', () => {
+      publishBounds(map);
       const c = map.getCenter();
       useComposer.getState().setView({
         center: [c.lng, c.lat],
@@ -161,6 +206,7 @@ export function MapCanvas({
 
     return () => {
       unsub();
+      unsubTable();
       popup.remove();
       popupRef.current = null;
       live?.destroy();

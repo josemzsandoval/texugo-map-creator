@@ -236,7 +236,9 @@ describe('live map style', () => {
       layers: [{ id: 'l', type: 'circle', source: 'used' }],
     } as unknown as StyleSpecification;
     expect(Object.keys(mapStyle(style).sources)).toEqual(['used', 'tiles']);
-    const all = { ...style, sources: { used: style.sources.used! } };
+    // GeoJSON sources get `generateId` (map clicks find attribute table records).
+    expect(mapStyle(style).sources.used).toMatchObject({ generateId: true });
+    const all = { ...style, sources: { used: { ...style.sources.used!, generateId: true } } };
     expect(mapStyle(all)).toBe(all);
   });
 });
