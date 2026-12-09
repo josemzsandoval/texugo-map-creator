@@ -1,0 +1,38 @@
+# When a pull request into develop is merged, delete its branch on GitHub.
+# Only branches of this repository (not forks), and never develop or main.
+name: Delete merged branch
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+permissions: {}
+
+jobs:
+  delete:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != 'develop' &&
+      github.event.pull_request.head.ref != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the head branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # Passed as an environment variable, never pasted into the script.
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" 2> err.txt; then
+            echo "Deleted $BRANCH"
+          elif grep -q 'Reference does not exist' err.txt; then
+            echo "$BRANCH was already deleted"
+          else
+            cat err.txt >&2
+            exit 1
+          fi
