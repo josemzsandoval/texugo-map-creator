@@ -109,6 +109,20 @@ function ActiveTab({ target, data }: { target: TableTarget; data: TableData }) {
 
   const select = (next: Set<number>) => setSelection(key, next);
 
+  /** How many shown rows are selected: drives the header checkbox. */
+  const headerState = useMemo(() => {
+    let n = 0;
+    for (const r of shown) if (selected.has(r.index)) n++;
+    return n === 0 ? 'none' : n === shown.length ? 'all' : 'some';
+  }, [shown, selected]);
+
+  const onHeaderToggle = () => {
+    const next = new Set(selected);
+    if (headerState === 'all') for (const r of shown) next.delete(r.index);
+    else for (const r of shown) next.add(r.index);
+    select(next);
+  };
+
   const onRowClick = (row: TableRow, pos: number, mode: ClickMode) => {
     if ((mode === 'range' || mode === 'add-range') && anchor.current !== null) {
       const [a, b] = [Math.min(anchor.current, pos), Math.max(anchor.current, pos)];
@@ -213,6 +227,9 @@ function ActiveTab({ target, data }: { target: TableTarget; data: TableData }) {
       />
       {shown.length ? (
         <AttributeTable
+          label={title}
+          headerState={headerState}
+          onHeaderToggle={onHeaderToggle}
           rows={shown}
           columns={columns}
           selected={selected}
@@ -310,7 +327,7 @@ export function AttributeTablePanel() {
     <section
       ref={ref}
       aria-label={t('Attribute table')}
-      className="relative flex max-h-[60%] shrink-0 flex-col border-t border-line bg-surface"
+      className="relative flex max-h-[50%] shrink-0 md:max-h-[60%] flex-col border-t border-line bg-surface"
       style={expanded ? { height: clampHeight(height) } : undefined}
       data-testid="attribute-table"
       data-expanded={expanded}

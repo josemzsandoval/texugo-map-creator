@@ -59,6 +59,29 @@ export function columnsOf(rows: TableRow[], limit = 1000): string[] {
   return [...seen];
 }
 
+/**
+ * Columns whose values are numbers (judged on the first `limit` rows that have a
+ * value): their headers and cells align right.
+ */
+export function numericColumnsOf(rows: TableRow[], columns: string[], limit = 200): Set<string> {
+  const out = new Set<string>();
+  for (const c of columns) {
+    let seen = 0;
+    let numeric = true;
+    for (let i = 0; i < rows.length && seen < limit; i++) {
+      const v = rows[i]?.feature.properties?.[c];
+      if (v === null || v === undefined || v === '') continue;
+      seen++;
+      if (typeof v !== 'number') {
+        numeric = false;
+        break;
+      }
+    }
+    if (numeric && seen > 0) out.add(c);
+  }
+  return out;
+}
+
 function text(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (typeof v === 'object') return JSON.stringify(v);

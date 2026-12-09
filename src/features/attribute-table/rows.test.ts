@@ -8,6 +8,7 @@ import {
   featureBBox,
   intersects,
   matchesSearch,
+  numericColumnsOf,
   rowsOf,
   selectionExtent,
   sortRows,
@@ -83,6 +84,14 @@ describe('columns, search and sort', () => {
     ],
     null,
   );
+
+  it('finds number columns, ignoring empty values', () => {
+    const nums = rowsOf(
+      [pt(0, 0, { a: 1, b: 'x', c: null }), pt(0, 0, { a: 2.5, b: 3, c: 4 })],
+      null,
+    );
+    expect([...numericColumnsOf(nums, ['a', 'b', 'c', 'missing'])]).toEqual(['a', 'c']);
+  });
 
   it('lists columns in first-seen order', () => {
     expect(columnsOf(rows)).toEqual(['name', 'pop', 'extra']);

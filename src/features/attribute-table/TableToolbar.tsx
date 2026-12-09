@@ -2,11 +2,11 @@ import {
   type Icon,
   CaretDown,
   CopySimple,
+  CornersOut,
   DownloadSimple,
   FrameCorners,
   Funnel,
   MagnifyingGlass,
-  MagnifyingGlassPlus,
   SelectionAll,
   SelectionInverse,
   SelectionSlash,
@@ -43,7 +43,7 @@ function ToolButton({
     <button
       type="button"
       className={cn(
-        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40',
+        'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded text-slate-600 md:h-8 md:w-8 hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40',
         pressed && 'bg-brand-100 text-brand-700 hover:bg-brand-100',
         focusRing,
       )}
@@ -106,35 +106,49 @@ export function TableToolbar({
   const none = selectedCount === 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-line px-2 py-1">
+    <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line px-2 py-1 md:flex-wrap md:overflow-visible">
       <ToolButton
-        icon={MagnifyingGlassPlus}
+        icon={CornersOut}
         label={t('Zoom to selected')}
         onClick={onZoomSelected}
         disabled={!canZoomSelected}
         testId="zoom-selected"
       />
-      <ToolButton
-        icon={SelectionSlash}
-        label={t('Clear selection')}
-        onClick={onClear}
-        disabled={none}
-        testId="clear-selection"
-      />
-      <ToolButton
-        icon={SelectionAll}
-        label={t('Select all shown')}
-        onClick={onSelectAll}
-        disabled={shown === 0}
-        testId="select-all"
-      />
-      <ToolButton
-        icon={SelectionInverse}
-        label={t('Invert selection')}
-        onClick={onInvert}
-        disabled={shown === 0}
-        testId="invert-selection"
-      />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+              'inline-flex h-11 shrink-0 items-center gap-1 rounded px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 md:h-8',
+              focusRing,
+            )}
+            data-testid="selection-menu"
+          >
+            <SelectionAll aria-hidden className="h-4 w-4" />
+            {t('Selection')}
+            <CaretDown aria-hidden className="h-3 w-3" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem disabled={shown === 0} onSelect={onSelectAll} data-testid="select-all">
+            <SelectionAll aria-hidden className="h-4 w-4" />
+            {t('Select all shown')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={shown === 0}
+            onSelect={onInvert}
+            data-testid="invert-selection"
+          >
+            <SelectionInverse aria-hidden className="h-4 w-4" />
+            {t('Invert selection')}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={none} onSelect={onClear} data-testid="clear-selection">
+            <SelectionSlash aria-hidden className="h-4 w-4" />
+            {t('Clear selection')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Divider />
       <ToolButton
         icon={Funnel}
@@ -156,7 +170,7 @@ export function TableToolbar({
           <button
             type="button"
             className={cn(
-              'inline-flex h-8 shrink-0 items-center gap-0.5 rounded px-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+              'inline-flex h-11 shrink-0 items-center gap-0.5 rounded px-1.5 text-slate-600 md:h-8 hover:bg-slate-100 hover:text-slate-900',
               focusRing,
             )}
             aria-label={t('Export records')}
@@ -202,12 +216,15 @@ export function TableToolbar({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder={t('Search…')}
-          className="h-8 w-40 rounded-md border border-line-strong bg-surface pl-7 pr-2 text-xs focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/40 sm:w-52"
+          className="h-11 w-40 rounded-md md:h-8 border border-line-strong bg-surface pl-7 pr-2 text-xs focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/40 sm:w-52"
           data-testid="table-search"
         />
       </label>
       {extra}
       <span
+        role="status"
+        aria-atomic="true"
+
         className="ml-auto whitespace-nowrap pl-2 text-xs text-slate-600"
         data-testid="table-count"
       >

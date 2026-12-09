@@ -62,6 +62,12 @@ function grid() {
   return screen.getByTestId('attribute-grid');
 }
 
+/** Pick an item of the toolbar's Selection menu. */
+async function selectionAction(testId: string) {
+  await userEvent.click(screen.getByTestId('selection-menu'));
+  await userEvent.click(await screen.findByTestId(testId));
+}
+
 /** Wait for the records to load, then find a cell. */
 async function cell(text: string) {
   return within(await screen.findByTestId('attribute-grid')).findByText(text);
@@ -123,7 +129,7 @@ describe('attribute table panel', () => {
     await userEvent.click(screen.getByTestId('zoom-selected'));
     expect(useComposer.getState().fitTo).toEqual([30, 40, 50, 60]);
 
-    await userEvent.click(screen.getByTestId('clear-selection'));
+    await selectionAction('clear-selection');
     expect(screen.getByTestId('table-count')).toHaveTextContent('0 of 3 selected');
     expect(useTable.getState().highlight).toHaveLength(0);
   });
@@ -133,13 +139,13 @@ describe('attribute table panel', () => {
     render(<AttributeTablePanel />);
     await cell('Lisbon');
     await userEvent.click(within(grid()).getByText('Lisbon'));
-    await userEvent.click(screen.getByTestId('invert-selection'));
+    await selectionAction('invert-selection');
     expect(screen.getByTestId('table-count')).toHaveTextContent('2 of 3 selected');
     await userEvent.click(screen.getByTestId('selected-only'));
     expect(within(grid()).queryByText('Lisbon')).toBeNull();
     expect(screen.getByTestId('table-count')).toHaveTextContent('2 shown');
     await userEvent.click(screen.getByTestId('selected-only'));
-    await userEvent.click(screen.getByTestId('select-all'));
+    await selectionAction('select-all');
     expect(screen.getByTestId('table-count')).toHaveTextContent('3 of 3 selected');
   });
 
@@ -160,6 +166,55 @@ describe('attribute table panel', () => {
         .slice(1)
         .map((r) => r.querySelectorAll('[role="gridcell"]')[3]?.textContent);
     expect(names()).toEqual(['Braga', 'Lisbon', 'Porto']);
+  });
+
+  it('selects and deselects all shown records from the header checkbox', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await userEvent.click(await cell('Porto'));
+    const box = screen.getByTestId('select-all-shown') as HTMLInputElement;
+    expect(box.indeterminate).toBe(true);
+    expect(box.checked).toBe(false);
+    await userEvent.click(box);
+    expect(screen.getByTestId('table-count')).toHaveTextContent('3 of 3 selected');
+    expect(box.checked).toBe(true);
+    expect(box.indeterminate).toBe(false);
+    await userEvent.click(box);
+    expect(screen.getByTestId('table-count')).toHaveTextContent('0 of 3 selected');
+  });
+
+  it('moves between rows and selects with the keyboard', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    const rowAt = (pos: number) => grid().querySelector(`[data-pos="${pos}"]`) as HTMLElement;
+    // One row in the tab order; its checkbox and zoom button are not.
+    expect(rowAt(0)).toHaveAttribute('tabindex', '0');
+    expect(rowAt(1)).toHaveAttribute('tabindex', '-1');
+    expect(within(rowAt(0)).getByRole('checkbox')).toHaveAttribute('tabindex', '-1');
+
+    act(() => rowAt(0).focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(rowAt(1)).toHaveFocus());
+    await userEvent.keyboard(' ');
+    expect(rowAt(1)).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('table-count')).toHaveTextContent('1 of 3 selected');
+    await userEvent.keyboard('{End}');
+    await waitFor(() => expect(rowAt(2)).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    expect(useComposer.getState().fitTo).toEqual([50, 60, 50, 60]);
+    await userEvent.keyboard('{Home}');
+    await waitFor(() => expect(rowAt(0)).toHaveFocus());
+  });
+
+  it('aligns number columns right and announces the count', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    expect(screen.getByRole('button', { name: 'pop' })).toHaveClass('justify-end');
+    expect(screen.getByRole('button', { name: 'name' })).not.toHaveClass('justify-end');
+    expect(screen.getByTestId('table-count')).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('grid')).toHaveAccessibleName('Cities');
   });
 
   it('closes the tab when its layer is removed', async () => {
