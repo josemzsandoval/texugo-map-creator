@@ -37,10 +37,9 @@ function publishBounds(map: maplibregl.Map): void {
 }
 
 /** A record clicked on the map, when its layer's attribute table is open. */
-function selectInTable(key: string, index: number | null, e: maplibregl.MapMouseEvent): void {
+function selectInTable(key: string, index: number | null, o: MouseEvent): void {
   const table = useTable.getState();
   if (index === null || !table.tabs.some((x) => tabKey(x) === key)) return;
-  const o = e.originalEvent;
   table.selectFromMap(key, index, o.shiftKey || o.ctrlKey || o.metaKey);
 }
 
@@ -134,7 +133,9 @@ export function MapCanvas({
       }
     });
 
-    map.on('click', (e) => {
+    /** Identify (popup) and select in the attribute table what is under a point. */
+    const identify = (point: maplibregl.Point, lngLat: maplibregl.LngLat, o: MouseEvent) => {
+      const e = { point, lngLat };
       const doc = useComposer.getState().style;
       const meta = mapMetaOf(doc);
       // deck.gl first: it draws on top (or between) the MapLibre layers.
@@ -147,7 +148,7 @@ export function MapCanvas({
           (typeof obj.count === 'number' ? { count: obj.count } : (obj as Record<string, unknown>));
         if (spec) {
           const key = tabKey({ kind: 'deck', id: spec.id });
-          selectInTable(key, indexOfObject(key, picked.object as object), e);
+          selectInTable(key, indexOfObject(key, picked.object as object), o);
         }
         setHit({
           title: spec?.title ?? picked.layer?.id ?? 'deck.gl',
@@ -170,7 +171,7 @@ export function MapCanvas({
         return;
       }
       // GeoJSON sources have `generateId` on the live map: the id is the record's position.
-      if (typeof f.id === 'number') selectInTable(tabKey({ kind: 'layer', id: sl.id }), f.id, e);
+      if (typeof f.id === 'number') selectInTable(tabKey({ kind: 'layer', id: sl.id }), f.id, o);
       const info = meta.sources?.[sl.metadata.texugo_map_creator.layer_id];
       setHit({
         title: info?.title ?? sl.id,
@@ -179,6 +180,17 @@ export function MapCanvas({
         lngLat: [e.lngLat.lng, e.lngLat.lat],
       });
       popup.setLngLat(e.lngLat).addTo(map);
+    };
+
+    map.on('click', (e) => identify(e.point, e.lngLat, e.originalEvent));
+    // Shift starts a box zoom, which swallows the click: a Shift-click without a drag
+    // ends as `boxzoomcancel`. Treat it as a click, so Shift adds to the selection.
+    map.on('boxzoomcancel', (e: { originalEvent?: Event }) => {
+      const o = e.originalEvent;
+      if (!(o instanceof MouseEvent)) return; // Escape, not a click
+      const r = map.getCanvasContainer().getBoundingClientRect();
+      const point = new maplibregl.Point(o.clientX - r.left, o.clientY - r.top);
+      identify(point, map.unproject(point), o);
     });
 
     map.on('moveend', () => {

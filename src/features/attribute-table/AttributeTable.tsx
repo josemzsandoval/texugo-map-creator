@@ -45,7 +45,8 @@ export type HeaderState = 'all' | 'some' | 'none';
  * layers with hundreds of thousands of features scroll smoothly.
  *
  * Keyboard: one row is in the tab order; ↑ ↓ Home End PageUp PageDown move between
- * rows, Space selects or deselects, Enter zooms to the record.
+ * rows (with Shift: select the range; Ctrl+Shift: add it), Space selects or
+ * deselects, Ctrl+A selects all shown records, Enter zooms to the record.
  */
 export function AttributeTable({
   label,
@@ -58,6 +59,8 @@ export function AttributeTable({
   onSort,
   onRowClick,
   onToggle,
+  onAnchor,
+  onSelectAll,
   onZoom,
   scrollTo,
 }: {
@@ -72,9 +75,15 @@ export function AttributeTable({
   onHeaderToggle: () => void;
   sort: SortState | null;
   onSort: (column: string) => void;
-  /** `position` is the row's place in `rows`. */
-  onRowClick: (row: TableRow, position: number, mode: ClickMode) => void;
+  /**
+   * `position` is the row's place in `rows`; a range runs from the last clicked
+   * row, or from `from` when there is none yet.
+   */
+  onRowClick: (row: TableRow, position: number, mode: ClickMode, from?: number) => void;
   onToggle: (row: TableRow, position: number) => void;
+  /** Where the next Shift range starts (the row moved to with the keyboard). */
+  onAnchor: (position: number) => void;
+  onSelectAll: () => void;
   onZoom: (row: TableRow) => void;
   /** Scroll to this record (source position) when the request changes. */
   scrollTo: { index: number; n: number } | null;
@@ -152,9 +161,19 @@ export function AttributeTable({
       Home: 0,
       End: rows.length - 1,
     };
+    const multi = e.ctrlKey || e.metaKey;
     if (e.key in moves) {
       e.preventDefault();
-      moveTo(moves[e.key] as number);
+      const next = Math.min(Math.max(moves[e.key] as number, 0), rows.length - 1);
+      moveTo(next);
+      if (e.shiftKey) {
+        onRowClick(rows[next] as TableRow, next, multi ? 'add-range' : 'range', pos);
+      } else {
+        onAnchor(next);
+      }
+    } else if (multi && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      onSelectAll();
     } else if (e.key === ' ') {
       e.preventDefault();
       onToggle(row, pos);
@@ -286,7 +305,16 @@ export function AttributeTable({
                       className="h-4 w-4 accent-brand-600"
                       checked={isSelected}
                       aria-label={t('Select record {{n}}', { n: row.index + 1 })}
-                      onChange={() => {
+                      onClick={(e) => {
+                        // Shift-click a checkbox: add the range from the last one.
+                        if (!e.shiftKey) return;
+                        e.preventDefault();
+                        setFocusPos(v.index);
+                        onRowClick(row, v.index, 'add-range');
+                      }}
+                      onChange={(e) => {
+                        // A Shift-click was handled as a range by onClick.
+                        if ((e.nativeEvent as MouseEvent).shiftKey) return;
                         setFocusPos(v.index);
                         onToggle(row, v.index);
                       }}

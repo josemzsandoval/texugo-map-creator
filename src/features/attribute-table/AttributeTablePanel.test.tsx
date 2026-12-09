@@ -207,6 +207,72 @@ describe('attribute table panel', () => {
     await waitFor(() => expect(rowAt(0)).toHaveFocus());
   });
 
+  it('selects with Ctrl-click and Shift-click on rows', async () => {
+    const user = userEvent.setup();
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    const count = () => screen.getByTestId('table-count');
+    await user.click(await cell('Lisbon'));
+    await user.keyboard('{Control>}');
+    await user.click(within(grid()).getByText('Braga'));
+    await user.keyboard('{/Control}');
+    expect(count()).toHaveTextContent('2 of 3 selected');
+    expect(within(grid()).getByText('Porto').closest('[role="row"]')).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    // Ctrl-click again removes it.
+    await user.keyboard('{Control>}');
+    await user.click(within(grid()).getByText('Braga'));
+    await user.keyboard('{/Control}');
+    expect(count()).toHaveTextContent('1 of 3 selected');
+    // Shift-click: the range from the last clicked row (Lisbon).
+    await user.click(within(grid()).getByText('Lisbon'));
+    await user.keyboard('{Shift>}');
+    await user.click(within(grid()).getByText('Braga'));
+    await user.keyboard('{/Shift}');
+    expect(count()).toHaveTextContent('3 of 3 selected');
+    // A plain click selects only that row.
+    await user.click(within(grid()).getByText('Porto'));
+    expect(count()).toHaveTextContent('1 of 3 selected');
+  });
+
+  it('adds a range with Shift-click on checkboxes', async () => {
+    const user = userEvent.setup();
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    const box = (n: number) => within(grid()).getByRole('checkbox', { name: `Select record ${n}` });
+    await user.click(box(1));
+    await user.keyboard('{Shift>}');
+    await user.click(box(3));
+    await user.keyboard('{/Shift}');
+    expect(screen.getByTestId('table-count')).toHaveTextContent('3 of 3 selected');
+    expect(box(2)).toBeChecked();
+  });
+
+  it('selects ranges with Shift+arrows and everything with Ctrl+A', async () => {
+    act(() => useTable.getState().open({ kind: 'layer', id }));
+    render(<AttributeTablePanel />);
+    await cell('Lisbon');
+    const rowAt = (pos: number) => grid().querySelector(`[data-pos="${pos}"]`) as HTMLElement;
+    const count = () => screen.getByTestId('table-count');
+    act(() => rowAt(0).focus());
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(count()).toHaveTextContent('2 of 3 selected');
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(count()).toHaveTextContent('3 of 3 selected');
+    // Back up: the range shrinks to the anchor's side.
+    await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect(count()).toHaveTextContent('2 of 3 selected');
+    expect(rowAt(2)).toHaveAttribute('aria-selected', 'false');
+    // Clear, then Ctrl+A.
+    act(() => useTable.getState().clear(`layer:${id}`));
+    await waitFor(() => expect(rowAt(1)).toHaveFocus());
+    await userEvent.keyboard('{Control>}a{/Control}');
+    expect(count()).toHaveTextContent('3 of 3 selected');
+  });
+
   it('aligns number columns right and announces the count', async () => {
     act(() => useTable.getState().open({ kind: 'layer', id }));
     render(<AttributeTablePanel />);

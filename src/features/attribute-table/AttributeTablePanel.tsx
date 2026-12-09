@@ -123,9 +123,11 @@ function ActiveTab({ target, data }: { target: TableTarget; data: TableData }) {
     select(next);
   };
 
-  const onRowClick = (row: TableRow, pos: number, mode: ClickMode) => {
-    if ((mode === 'range' || mode === 'add-range') && anchor.current !== null) {
-      const [a, b] = [Math.min(anchor.current, pos), Math.max(anchor.current, pos)];
+  const onRowClick = (row: TableRow, pos: number, mode: ClickMode, from?: number) => {
+    const start = anchor.current ?? from ?? null;
+    if ((mode === 'range' || mode === 'add-range') && start !== null) {
+      anchor.current = start;
+      const [a, b] = [Math.min(start, pos), Math.max(start, pos)];
       const next = mode === 'add-range' ? new Set(selected) : new Set<number>();
       for (let i = a; i <= b; i++) next.add((shown[i] as TableRow).index);
       select(next);
@@ -237,6 +239,10 @@ function ActiveTab({ target, data }: { target: TableTarget; data: TableData }) {
           onSort={onSort}
           onRowClick={onRowClick}
           onToggle={onToggle}
+          onAnchor={(p) => {
+            anchor.current = p;
+          }}
+          onSelectAll={onSelectAll}
           onZoom={(r) => zoomTo([r.feature])}
           scrollTo={scrollTo}
         />
