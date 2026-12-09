@@ -249,6 +249,7 @@ describe('attribute table panel', () => {
     await user.keyboard('{/Shift}');
     expect(screen.getByTestId('table-count')).toHaveTextContent('3 of 3 selected');
     expect(box(2)).toBeChecked();
+    expect(box(3)).toBeChecked(); // the Shift-clicked box itself stays ticked
   });
 
   it('selects ranges with Shift+arrows and everything with Ctrl+A', async () => {

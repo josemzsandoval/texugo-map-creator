@@ -307,8 +307,10 @@ export function AttributeTable({
                       aria-label={t('Select record {{n}}', { n: row.index + 1 })}
                       onClick={(e) => {
                         // Shift-click a checkbox: add the range from the last one.
+                        // No preventDefault: the browser would then undo the tick after
+                        // React has drawn it, leaving the box unticked; React instead
+                        // keeps the box in step with the selection.
                         if (!e.shiftKey) return;
-                        e.preventDefault();
                         setFocusPos(v.index);
                         onRowClick(row, v.index, 'add-range');
                       }}
