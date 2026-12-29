@@ -231,7 +231,7 @@ function LayerRow({ sl, position, title, info, selected, member = false, onZoomT
         </button>
       </div>
       <div className={`mt-1 flex flex-wrap items-center gap-1.5 ${ROW_INDENT}`}>
-        {info && !member && <SourceKindBadge kind={info.kind} />}
+        {info && !member && <SourceKindBadge info={info} />}
         {rangeText && (
           <span
             className={cn('text-xs', outOfRange ? 'text-amber-700' : 'text-slate-500')}
@@ -425,7 +425,7 @@ function TilesetGroup({
         </button>
       </div>
       <div className={`mt-1 flex flex-wrap items-center gap-1.5 ${ROW_INDENT}`}>
-        {info && <SourceKindBadge kind={info.kind} />}
+        {info && <SourceKindBadge info={info} />}
         <span className="text-xs text-slate-500">
           {t('{{n}} inner layers drawn', { count: members.length, n: members.length })}
         </span>
