@@ -1,5 +1,5 @@
-# Lint, test and build every pull request (and every push to develop and main),
-# so a broken change is caught before it is merged.
+# Lint, check formatting, test and build every pull request (and every push to
+# develop and main), so a broken change is caught before it is merged.
 name: CI
 
 on:
@@ -28,5 +28,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       - run: npm test -- --run
       - run: npm run build
