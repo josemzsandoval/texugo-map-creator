@@ -31,6 +31,7 @@ export const RAMPS: readonly Ramp[] = [
 
 export const DEFAULT_GRADUATED_RAMP = 'YlGnBu';
 export const DEFAULT_CATEGORIZED_RAMP = 'Set2';
+export const DEFAULT_GEOZARR_RAMP = 'Viridis';
 
 export function getRamp(name: string): Ramp {
   return RAMPS.find((r) => r.name === name) ?? (RAMPS[0] as Ramp);

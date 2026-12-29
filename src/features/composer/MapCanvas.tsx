@@ -22,6 +22,10 @@ import { LiveMap } from './liveMap';
 // `pmtiles://…` sources (once per page).
 const protocol = new Protocol();
 maplibregl.addProtocol('pmtiles', protocol.tile);
+// `geozarr://…` tiles: the reader loads with the first one.
+maplibregl.addProtocol('geozarr', async (request, abort) =>
+  (await import('@/sources/geozarr')).geozarrProtocol(request, abort),
+);
 
 const DERIVED_RE = new RegExp(`(${ICON_SUFFIX}|${OUTLINE_SUFFIX}|${LABEL_SUFFIX})$`);
 

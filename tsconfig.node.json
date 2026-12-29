@@ -13,5 +13,11 @@
     "strict": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "tailwind.config.ts", "eslint.config.js", "i18next.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "vite.geozarr.config.ts",
+    "tailwind.config.ts",
+    "eslint.config.js",
+    "i18next.config.ts"
+  ]
 }

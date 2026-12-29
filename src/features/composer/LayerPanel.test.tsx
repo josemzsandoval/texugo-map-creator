@@ -6,6 +6,7 @@ import { newDeckLayer } from '@/deck/defaults';
 import type { DeckCategorized } from '@/deck/types';
 import { Toaster } from '@/components/ui/Toaster';
 import { dataLayers } from '@/map/styleDoc';
+import { geozarrTiles } from '@/sources/geozarr/url';
 import { addTestLayer } from '@/test/layers';
 
 import { useComposer } from './composerSlice';
@@ -91,6 +92,33 @@ describe('map service legends', () => {
       'src',
       'https://maps.example.org/roads.png',
     );
+  });
+
+  it('shows the colours and values of a GeoZarr variable, not of RGB', async () => {
+    const add = (id: string, variables: string[]) =>
+      useComposer.getState().addSource({
+        id,
+        source: {
+          type: 'raster',
+          tiles: [
+            geozarrTiles({
+              url: 'https://z.test/a.zarr',
+              variables,
+              range: [0, 0.4],
+              colors: ['#440154', '#fde725'],
+            }),
+          ],
+        },
+        info: { kind: 'geozarr', title: id },
+        layers: [{ type: 'raster' }],
+      })[0] as string;
+    const one = add('one', ['b04']);
+    const rgb = add('rgb', ['b04', 'b03', 'b02']);
+    render(<LayerPanel onAdd={() => {}} />);
+    const row = rowOf('data-style-layer', one);
+    await userEvent.click(within(row).getByTestId('legend-toggle'));
+    expect(within(row).getByTestId('row-legend')).toHaveTextContent('b0400.4');
+    expect(within(rowOf('data-style-layer', rgb)).queryByTestId('legend-toggle')).toBeNull();
   });
 
   it('gives plain XYZ rasters no legend', () => {

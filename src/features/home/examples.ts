@@ -43,6 +43,12 @@ export const EXAMPLES: Example[] = [
     description: tKey('Observations from the pygeoapi demo server, drawn with deck.gl.'),
     online: true,
   },
+  {
+    file: 'geozarr-sentinel-2.json',
+    title: tKey('GeoZarr (Sentinel-2)'),
+    description: tKey('A satellite scene of Lisboa, read directly from a GeoZarr store.'),
+    online: true,
+  },
 ];
 
 const FILES = import.meta.glob<unknown>('/examples/*.json', { import: 'default' });
