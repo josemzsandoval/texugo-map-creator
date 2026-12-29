@@ -11,7 +11,8 @@ import { isRasterFormat, rasterSpecOf } from '@/sources/raster/formats';
 
 export type RasterLegendSource =
   | { kind: 'images'; items: SourceLegend[] }
-  | { kind: 'arcgis'; root: string }
+  /** `layers`: the ids drawn (all when missing). */
+  | { kind: 'arcgis'; root: string; layers?: string[] }
   | {
       kind: 'ramp';
       field?: string;
@@ -69,7 +70,9 @@ export function rasterLegendSource(
   const candidates = [...tilesOf(source), ...(info?.url ? [info.url] : [])];
   for (const url of candidates) {
     const root = arcgisServiceOf(url);
-    if (root) return { kind: 'arcgis', root };
+    if (!root) continue;
+    const layers = info?.kind === 'arcgis-map' ? info.params?.layers : undefined;
+    return { kind: 'arcgis', root, ...(layers ? { layers: String(layers).split(',') } : {}) };
   }
   return null;
 }

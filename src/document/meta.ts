@@ -28,7 +28,9 @@ export type SourceKind =
   | 'raster-xyz'
   | 'wms'
   | 'ogcapi'
-  | 'wfs';
+  | 'wfs'
+  | 'arcgis-map'
+  | 'arcgis-feature';
 
 export const SOURCE_KINDS: readonly SourceKind[] = [
   'geojson-url',
@@ -43,6 +45,8 @@ export const SOURCE_KINDS: readonly SourceKind[] = [
   'wms',
   'ogcapi',
   'wfs',
+  'arcgis-map',
+  'arcgis-feature',
 ];
 
 /** An inner layer of a vector tile source (`source-layer`). */
@@ -58,7 +62,7 @@ export interface SourceInfo {
   title: string;
   /** The address the user gave (service, file or tile template). */
   url?: string;
-  /** Service details: WMS/WFS layer names, OGC API collection, limits… */
+  /** Service details: WMS/WFS layer names, OGC API collection, ArcGIS layer ids, limits… */
   params?: Record<string, string | number | boolean>;
   /** Lon/lat [west, south, east, north], when known ("Zoom to layer"). */
   extent?: [number, number, number, number];
@@ -119,7 +123,13 @@ export function deckLayersOf(style: StyleSpecification): DeckLayerSpec[] {
 
 /** True for kinds whose features are GeoJSON the app can read (stats, fields, deck.gl). */
 export function isGeoJsonKind(kind: SourceKind | undefined): boolean {
-  return kind === 'geojson-url' || kind === 'geojson-file' || kind === 'ogcapi' || kind === 'wfs';
+  return (
+    kind === 'geojson-url' ||
+    kind === 'geojson-file' ||
+    kind === 'ogcapi' ||
+    kind === 'wfs' ||
+    kind === 'arcgis-feature'
+  );
 }
 
 export function isVectorTileKind(kind: SourceKind | undefined): boolean {

@@ -19,7 +19,9 @@ export type ExampleFormat =
   | 'geozarr'
   | 'cog'
   | 'ogcapi'
-  | 'wfs';
+  | 'wfs'
+  | 'arcgis-map'
+  | 'arcgis-feature';
 
 /** Format names, the same in every language. */
 export const FORMAT_NAMES: Record<ExampleFormat, string> = {
@@ -34,6 +36,8 @@ export const FORMAT_NAMES: Record<ExampleFormat, string> = {
   cog: 'GeoTIFF / COG',
   ogcapi: 'OGC API Features',
   wfs: 'WFS',
+  'arcgis-map': 'ArcGIS MapServer',
+  'arcgis-feature': 'ArcGIS FeatureServer',
 };
 
 export interface DataExample {
@@ -47,7 +51,7 @@ export interface DataExample {
   licence: string;
   /** The page that describes the data. */
   sourceUrl: string;
-  /** WMS and WFS: the layer to pick. */
+  /** WMS, WFS and ArcGIS: the layer to pick. */
   layer?: string;
   /** Vector XYZ: the source layers to draw. */
   rows?: { id: string; type: 'circle' | 'line' | 'fill' }[];
@@ -202,5 +206,22 @@ export const DATA_EXAMPLES: DataExample[] = [
     licence: 'CC BY 4.0',
     sourceUrl: 'https://www.pdok.nl/introductie/-/article/cbs-gebiedsindelingen',
     layer: 'gebiedsindelingen:provincie_gegeneraliseerd',
+  },
+  {
+    format: 'arcgis-map',
+    title: tKey('Watersheds of the United States'),
+    url: 'https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer',
+    ...USGS,
+    sourceUrl: 'https://www.usgs.gov/national-hydrography/watershed-boundary-dataset',
+    layer: '1',
+  },
+  {
+    format: 'arcgis-feature',
+    title: tKey('Amtrak stations in the United States'),
+    url: 'https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Amtrak_Stations/FeatureServer',
+    provider: 'US Department of Transportation',
+    licence: tKey('Public domain'),
+    sourceUrl: 'https://www.arcgis.com/home/item.html?id=1ed62a9f46304679aaa396bed4c8565a',
+    layer: '0',
   },
 ];
