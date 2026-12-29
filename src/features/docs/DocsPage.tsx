@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { AUTHOR_GITHUB, AUTHOR_URL, REPO_URL } from '@/features/home/HomePage';
 import { SettingsMenu } from '@/features/settings/SettingsMenu';
 import { routeHref } from '@/router';
+import { DATA_EXAMPLES, FORMAT_NAMES } from '@/sources/examples';
 import { FONT_GIS_HOME, FONT_GIS_LICENSE_URL } from '@/symbology/fontGis';
 
 import {
@@ -111,12 +112,12 @@ function A({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-function CodeBlock({ code, label }: { code: string; label: string }) {
+function CopyButton({ text, label }: { text: string; label?: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -124,21 +125,28 @@ function CodeBlock({ code, label }: { code: string; label: string }) {
     }
   };
   return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={copied ? undefined : label}
+      className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs text-fg-subtle hover:bg-slate-100 hover:text-fg"
+    >
+      {copied ? (
+        <Check aria-hidden className="h-3.5 w-3.5" />
+      ) : (
+        <Copy aria-hidden className="h-3.5 w-3.5" />
+      )}
+      {copied ? t('Copied') : t('Copy')}
+    </button>
+  );
+}
+
+function CodeBlock({ code, label }: { code: string; label: string }) {
+  return (
     <figure className="relative my-4 overflow-hidden rounded-lg border border-line bg-surface">
       <figcaption className="flex items-center justify-between border-b border-line px-3 py-1.5 text-xs text-fg-subtle">
         <span>{label}</span>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-slate-100 hover:text-fg"
-        >
-          {copied ? (
-            <Check aria-hidden className="h-3.5 w-3.5" />
-          ) : (
-            <Copy aria-hidden className="h-3.5 w-3.5" />
-          )}
-          {copied ? t('Copied') : t('Copy')}
-        </button>
+        <CopyButton text={code} />
       </figcaption>
       <pre className="max-h-[28rem] overflow-auto p-3 font-mono text-xs leading-relaxed text-fg">
         <code>{code}</code>
@@ -208,6 +216,7 @@ export function DocsPage() {
   const sections = [
     { id: 'docs-about', title: t('What Texugo Map Creator is') },
     { id: 'docs-start', title: t('Making a map') },
+    { id: 'docs-data', title: t('Example data') },
     { id: 'docs-document', title: t('The map document') },
     { id: 'docs-schemas', title: t('The JSON Schemas') },
     { id: 'docs-open', title: t('Opening a map') },
@@ -363,6 +372,53 @@ export function DocsPage() {
                 })}
               </li>
             </ol>
+          </Section>
+
+          <Section id="docs-data" title={title('docs-data')}>
+            <p>
+              {rt(
+                'Open data to try each format with. In {{add}}, {{use}} fills in the form for you; or copy an address from here. These are public services of other organisations, so one can be offline at times.',
+                { add: b(t('Add layer')), use: b(t('Use')) },
+              )}
+            </p>
+            <dl className="divide-y divide-line rounded-lg border border-line bg-surface">
+              {DATA_EXAMPLES.map((e) => (
+                <div key={e.url} className="px-4 py-3">
+                  <dt className="font-medium text-fg">
+                    {FORMAT_NAMES[e.format]}: {t(e.title)}
+                  </dt>
+                  <dd className="mt-1 flex items-start gap-2 text-sm">
+                    <span className="min-w-0 flex-1 break-all">
+                      <C>{e.url}</C>
+                    </span>
+                    <CopyButton
+                      text={e.url}
+                      label={t('Copy the address of {{title}}', {
+                        title: `${FORMAT_NAMES[e.format]}: ${t(e.title)}`,
+                      })}
+                    />
+                  </dd>
+                  {e.layer && (
+                    <dd className="mt-1 break-all text-sm">
+                      {t('Layer')}: <C>{e.layer}</C>
+                    </dd>
+                  )}
+                  {e.rows && (
+                    <dd className="mt-1 text-sm">
+                      {t('Source layers to draw')}: <Codes items={e.rows.map((r) => r.id)} />
+                    </dd>
+                  )}
+                  {e.maxzoom && (
+                    <dd className="mt-1 text-sm">
+                      {t('Max zoom of the tiles')}: {e.maxzoom}
+                    </dd>
+                  )}
+                  <dd className="mt-1 text-sm">
+                    <A href={e.sourceUrl}>{t('Data source')}</A> {e.provider} ({t(e.licence)})
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </Section>
 
           <Section id="docs-document" title={title('docs-document')}>

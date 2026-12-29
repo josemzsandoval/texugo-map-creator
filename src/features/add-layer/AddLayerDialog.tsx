@@ -42,6 +42,7 @@ import {
   type RasterView,
   type ServiceLayer,
 } from '@/sources/build';
+import type { DataExample } from '@/sources/examples';
 import { getOverviewThreshold, setOverviewThreshold } from '@/sources/overview';
 import { isRasterFormat, type RasterFormat } from '@/sources/raster/formats';
 import type { RasterDataset } from '@/sources/raster/model';
@@ -52,6 +53,7 @@ import { QuestionError, type Answers, type Question } from '@/sources/vector/mod
 import { announceImport } from './announceImport';
 import { announceOverview } from './announceOverview';
 import { addAsDeckLayer } from './deckFallback';
+import { ExampleData } from './ExampleData';
 import { LargeFileAlert } from './LargeFile';
 
 function errorText(e: unknown): string {
@@ -84,6 +86,24 @@ function useAdder(onDone: () => void) {
     }
   };
   return { busy, error, setError, run };
+}
+
+/** The title field. The title of an example goes away when another address is typed. */
+function useTitle() {
+  const [title, setTitle] = useState('');
+  const filled = useRef<string | null>(null);
+  return {
+    title,
+    setTitle,
+    fillTitle: (example: string) => {
+      filled.current = example;
+      setTitle(example);
+    },
+    dropFilledTitle: () => {
+      if (title === filled.current) setTitle('');
+      filled.current = null;
+    },
+  };
 }
 
 function Form({
@@ -164,7 +184,7 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
   const { busy, error, setError, run } = useAdder(onDone);
   const [mode, setMode] = useState<'url' | 'file'>('url');
   const [url, setUrl] = useState('');
-  const [title, setTitle] = useState('');
+  const { title, setTitle, fillTitle, dropFilledTitle } = useTitle();
   const [file, setFile] = useState<File | null>(null);
   const [format, setFormat] = useState<UrlFormat>('auto');
   const [question, setQuestion] = useState<Question | null>(null);
@@ -294,6 +314,7 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
+                dropFilledTitle();
                 changed();
               }}
             />
@@ -387,20 +408,39 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
           {t('Add layer')}
         </Button>
       )}
+      {mode === 'url' && (
+        <ExampleData
+          formats={['geojson', 'csv', 'shapefile', 'kml', 'gpx', 'flatgeobuf']}
+          onUse={(ex, name) => {
+            changed();
+            setUrl(ex.url);
+            fillTitle(name);
+            setFormat(
+              ex.format === 'geojson' || ex.format === 'flatgeobuf' ? ex.format : 'convert',
+            );
+          }}
+        />
+      )}
     </Form>
   );
 }
 
 type InnerRow = { id: string; type: 'circle' | 'line' | 'fill' };
 
+const NO_ROWS: InnerRow[] = [{ id: '', type: 'fill' }];
+const VECTOR_MAXZOOM = 14;
+const RASTER_MAXZOOM = 22;
+
 function VectorTab({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
-  const { busy, error, run } = useAdder(onDone);
+  const { busy, error, setError, run } = useAdder(onDone);
   const [mode, setMode] = useState<'pmtiles' | 'tilejson' | 'xyz'>('pmtiles');
   const [url, setUrl] = useState('');
-  const [title, setTitle] = useState('');
-  const [rows, setRows] = useState<InnerRow[]>([{ id: '', type: 'fill' }]);
-  const [maxzoom, setMaxzoom] = useState(14);
+  const { title, setTitle, fillTitle, dropFilledTitle } = useTitle();
+  const [rows, setRows] = useState<InnerRow[]>(NO_ROWS);
+  const [maxzoom, setMaxzoom] = useState(VECTOR_MAXZOOM);
+  /** What an example filled in: it goes away with its address, unless the user changed it. */
+  const preset = useRef<DataExample | null>(null);
 
   const submit = () =>
     void run(() => {
@@ -446,7 +486,13 @@ function VectorTab({ onDone }: { onDone: () => void }) {
           id="vt-url"
           required
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            dropFilledTitle();
+            if (preset.current?.rows === rows) setRows(NO_ROWS);
+            if (preset.current?.maxzoom === maxzoom) setMaxzoom(VECTOR_MAXZOOM);
+            preset.current = null;
+          }}
           placeholder="https://…"
         />
       </Field>
@@ -508,6 +554,17 @@ function VectorTab({ onDone }: { onDone: () => void }) {
       <Button type="submit" loading={busy} disabled={!url.trim()}>
         {t('Add layer')}
       </Button>
+      <ExampleData
+        formats={[mode === 'xyz' ? 'vector-xyz' : mode]}
+        onUse={(ex, name) => {
+          setError(null);
+          setUrl(ex.url);
+          fillTitle(name);
+          preset.current = ex;
+          if (ex.rows) setRows(ex.rows);
+          if (ex.maxzoom) setMaxzoom(ex.maxzoom);
+        }}
+      />
     </Form>
   );
 }
@@ -613,12 +670,18 @@ function RasterDataForm({ format, onDone }: { format: RasterFormat; onDone: () =
   const { t } = useTranslation();
   const { busy, error, setError, run } = useAdder(onDone);
   const [url, setUrl] = useState('');
-  const [title, setTitle] = useState('');
+  const { title, setTitle, fillTitle, dropFilledTitle } = useTitle();
   const [data, setData] = useState<RasterDataset | null>(null);
   const [view, setView] = useState<RasterView>({ variables: [] });
   const [loading, setLoading] = useState(false);
   const typed = useRef('');
   const cog = format === 'cog';
+  /** Another address: what was read from the last one is void. */
+  const changeUrl = (value: string) => {
+    typed.current = value;
+    setUrl(value);
+    setData(null);
+  };
 
   const discover = async () => {
     setLoading(true);
@@ -661,9 +724,8 @@ function RasterDataForm({ format, onDone }: { format: RasterFormat; onDone: () =
           required
           value={url}
           onChange={(e) => {
-            typed.current = e.target.value;
-            setUrl(e.target.value);
-            setData(null);
+            changeUrl(e.target.value);
+            dropFilledTitle();
           }}
           placeholder={cog ? 'https://example.org/image.tif' : 'https://example.org/data.zarr'}
         />
@@ -696,6 +758,14 @@ function RasterDataForm({ format, onDone }: { format: RasterFormat; onDone: () =
       >
         {data ? t('Add layer') : cog ? t('Read the file') : t('List variables')}
       </Button>
+      <ExampleData
+        formats={[format]}
+        onUse={(ex, name) => {
+          setError(null);
+          changeUrl(ex.url);
+          fillTitle(name);
+        }}
+      />
     </Form>
   );
 }
@@ -705,8 +775,11 @@ function RasterTab({ onDone }: { onDone: () => void }) {
   const { busy, error, setError, run } = useAdder(onDone);
   const [mode, setMode] = useState<'wms' | 'xyz' | RasterFormat>('wms');
   const [url, setUrl] = useState('');
-  const [title, setTitle] = useState('');
+  const { title, setTitle, fillTitle, dropFilledTitle } = useTitle();
   const [tileSize, setTileSize] = useState(256);
+  const [maxzoom, setMaxzoom] = useState(RASTER_MAXZOOM);
+  /** The example in use: its layer is picked once the layers are listed. */
+  const preset = useRef<DataExample | null>(null);
   const [caps, setCaps] = useState<{ version: string; layers: ServiceLayer[] } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [styles, setStyles] = useState<Record<string, string>>({});
@@ -720,7 +793,8 @@ function RasterTab({ onDone }: { onDone: () => void }) {
       const c = await wmsCapabilities(url);
       setCaps(c);
       setStyles({});
-      setPicked(c.layers[0] ? [c.layers[0].name] : []);
+      const first = c.layers.find((l) => l.name === preset.current?.layer) ?? c.layers[0];
+      setPicked(first ? [first.name] : []);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -729,7 +803,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
   };
 
   const submit = () => {
-    if (mode === 'xyz') return void run(() => rasterXyz(url, { title, tileSize }));
+    if (mode === 'xyz') return void run(() => rasterXyz(url, { title, tileSize, maxzoom }));
     if (!caps) return void discover();
     void run(() =>
       wmsSource(
@@ -786,22 +860,37 @@ function RasterTab({ onDone }: { onDone: () => void }) {
           onChange={(e) => {
             setUrl(e.target.value);
             setCaps(null);
+            if (preset.current?.maxzoom === maxzoom) setMaxzoom(RASTER_MAXZOOM);
+            preset.current = null;
+            dropFilledTitle();
           }}
           placeholder="https://…"
         />
       </Field>
       {mode === 'xyz' && (
-        <Field id="r-size" label={t('Tile size (px)')}>
-          <select
-            id="r-size"
-            className={selectClass}
-            value={tileSize}
-            onChange={(e) => setTileSize(Number(e.target.value))}
-          >
-            <option value={256}>256</option>
-            <option value={512}>512</option>
-          </select>
-        </Field>
+        <>
+          <Field id="r-size" label={t('Tile size (px)')}>
+            <select
+              id="r-size"
+              className={selectClass}
+              value={tileSize}
+              onChange={(e) => setTileSize(Number(e.target.value))}
+            >
+              <option value={256}>256</option>
+              <option value={512}>512</option>
+            </select>
+          </Field>
+          <Field id="r-maxzoom" label={t('Max zoom of the tiles')}>
+            <Input
+              id="r-maxzoom"
+              type="number"
+              min={0}
+              max={24}
+              value={maxzoom}
+              onChange={(e) => setMaxzoom(Number(e.target.value))}
+            />
+          </Field>
+        </>
       )}
       {caps && (
         <ServiceLayerPicker
@@ -831,6 +920,20 @@ function RasterTab({ onDone }: { onDone: () => void }) {
       >
         {mode === 'wms' && !caps ? t('List layers') : t('Add layer')}
       </Button>
+      <ExampleData
+        formats={[mode === 'xyz' ? 'raster-xyz' : mode]}
+        onUse={(ex, name) => {
+          setError(null);
+          setUrl(ex.url);
+          setCaps(null);
+          fillTitle(name);
+          preset.current = ex;
+          if (ex.maxzoom) {
+            setMaxzoom(ex.maxzoom);
+            setTileSize(256);
+          }
+        }}
+      />
     </Form>
   );
 }
@@ -843,6 +946,8 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
   const [layers, setLayers] = useState<(ServiceLayer | OgcCollection)[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [limit, setLimit] = useState(DEFAULT_FEATURE_LIMIT);
+  /** The layer an example is about, picked once the layers are listed. */
+  const wanted = useRef<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
 
   const discover = async () => {
@@ -853,7 +958,7 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
       const list =
         mode === 'ogcapi' ? await ogcCollections(url) : (await wfsCapabilities(url)).layers;
       setLayers(list);
-      setPicked(list[0]?.name ?? null);
+      setPicked((list.find((l) => l.name === wanted.current) ?? list[0])?.name ?? null);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -901,6 +1006,7 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
           onChange={(e) => {
             setUrl(e.target.value);
             setLayers(null);
+            wanted.current = undefined;
           }}
           placeholder="https://…"
         />
@@ -932,6 +1038,15 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
       <Button type="submit" loading={busy || loading} disabled={!url.trim()}>
         {layers ? t('Add layer') : t('List layers')}
       </Button>
+      <ExampleData
+        formats={[mode]}
+        onUse={(ex) => {
+          setError(null);
+          setUrl(ex.url);
+          setLayers(null);
+          wanted.current = ex.layer;
+        }}
+      />
     </Form>
   );
 }
