@@ -36,7 +36,7 @@ function LegendImage({ item, titled }: { item: SourceLegend; titled: boolean }) 
 type ArcgisLoad =
   { state: 'loading' } | { state: 'ready'; layers: ArcgisLegendLayer[] } | { state: 'failed' };
 
-function ArcgisLegend({ root }: { root: string }) {
+function ArcgisLegend({ root, layers }: { root: string; layers?: string[] }) {
   const { t } = useTranslation();
   const [load, setLoad] = useState<ArcgisLoad>({ state: 'loading' });
   useEffect(() => {
@@ -52,13 +52,17 @@ function ArcgisLegend({ root }: { root: string }) {
   }, [root]);
 
   if (load.state === 'loading') return <Spinner className="h-4 w-4" />;
-  if (load.state === 'failed' || !load.layers.length) {
+  const shown =
+    load.state === 'ready'
+      ? load.layers.filter((l) => !layers || layers.includes(String(l.id)))
+      : [];
+  if (!shown.length) {
     return <span className="italic text-slate-500">{t('Legend unavailable')}</span>;
   }
-  const titled = load.layers.length > 1;
+  const titled = shown.length > 1;
   return (
     <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
-      {load.layers.map((l) => (
+      {shown.map((l) => (
         <li key={String(l.id)}>
           {titled && <div className="mb-0.5 font-medium text-slate-700">{l.name}</div>}
           <ul className="space-y-0.5">
@@ -106,7 +110,7 @@ export function RasterLegend({ legend }: { legend: RasterLegendSource }) {
       {legend.kind === 'ramp' ? (
         <RampLegend legend={legend} />
       ) : legend.kind === 'arcgis' ? (
-        <ArcgisLegend root={legend.root} />
+        <ArcgisLegend root={legend.root} {...(legend.layers ? { layers: legend.layers } : {})} />
       ) : (
         <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
           {legend.items.map((it) => (

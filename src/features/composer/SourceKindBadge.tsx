@@ -18,6 +18,8 @@ const LABELS: Record<SourceKind, string> = {
   wms: 'WMS',
   ogcapi: 'OGC API',
   wfs: 'WFS',
+  'arcgis-map': 'ArcGIS MapServer',
+  'arcgis-feature': 'ArcGIS FeatureServer',
 };
 
 const TONES: Record<SourceKind, 'neutral' | 'green' | 'blue' | 'amber'> = {
@@ -33,6 +35,8 @@ const TONES: Record<SourceKind, 'neutral' | 'green' | 'blue' | 'amber'> = {
   wms: 'amber',
   ogcapi: 'green',
   wfs: 'green',
+  'arcgis-map': 'amber',
+  'arcgis-feature': 'green',
 };
 
 /** How a source was added (GeoJSON, PMTiles, WMS…). */

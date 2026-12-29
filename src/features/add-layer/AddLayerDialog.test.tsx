@@ -221,7 +221,7 @@ describe('examples', () => {
             .join('')}</WFS_Capabilities>`,
         ),
     );
-    await openTab('OGC API / WFS');
+    await openTab('Feature services');
     await use('WFS');
     await use(/^Use Provinces/);
     await userEvent.click(screen.getByRole('button', { name: 'List layers' }));
@@ -229,5 +229,60 @@ describe('examples', () => {
     await userEvent.type(screen.getByLabelText('Service address'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'List layers' }));
     expect(await screen.findByRole('radio', { name: 'first' })).toBeChecked();
+  });
+});
+
+describe('ArcGIS services', () => {
+  const list = () => userEvent.click(screen.getByRole('button', { name: 'List layers' }));
+  const layer = (id: number, name: string) => ({ id, name, type: 'Feature Layer' });
+
+  it('adds the chosen layers of a map service', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ capabilities: 'Map', layers: [layer(0, 'Roads'), layer(1, 'Rivers')] }),
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Raster / WMS' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ArcGIS MapServer' }));
+    await userEvent.type(
+      screen.getByLabelText('Service address'),
+      'https://a.test/rest/services/Base/MapServer',
+    );
+    await list();
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Roads/ }));
+    await userEvent.click(addButton());
+    await waitFor(() =>
+      expect(infos()).toMatchObject([
+        { kind: 'arcgis-map', title: 'Rivers', params: { layers: '1' } },
+      ]),
+    );
+  });
+
+  it('adds a feature layer, and says that it is not complete', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('returnCountOnly')) return Response.json({ count: 5000 });
+      if (!url.includes('/query')) return Response.json({ layers: [layer(0, 'Stops')] });
+      return Response.json({
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', geometry: { type: 'Point', coordinates: [1, 2] }, properties: {} },
+        ],
+        exceededTransferLimit: true,
+      });
+    });
+    await userEvent.click(screen.getByRole('tab', { name: 'Feature services' }));
+    await userEvent.click(screen.getByRole('button', { name: 'ArcGIS FeatureServer' }));
+    await userEvent.type(
+      screen.getByLabelText('Service address'),
+      'https://a.test/rest/services/Bus/FeatureServer',
+    );
+    await list();
+    expect(await screen.findByRole('radio', { name: /Stops/ })).toBeChecked();
+    await userEvent.click(addButton());
+    await waitFor(() =>
+      expect(infos()).toMatchObject([{ kind: 'arcgis-feature', title: 'Stops' }]),
+    );
+    expect(useToastStore.getState().toasts[0]).toMatchObject({
+      title: 'Stops was added',
+      description: expect.stringContaining('1 of its 5,000') as string,
+    });
   });
 });

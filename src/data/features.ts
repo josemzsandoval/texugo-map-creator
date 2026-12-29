@@ -2,13 +2,14 @@
  * Features of a source, for what MapLibre can't answer by itself: field lists,
  * class breaks, categories, filter counts, and deck.gl layers.
  *
- * - GeoJSON sources (inline, URL, OGC API, WFS): the whole FeatureCollection,
+ * - GeoJSON sources (inline, URL, OGC API, WFS, ArcGIS): the whole FeatureCollection,
  *   fetched once per URL and cached.
  * - Vector tiles: the features of the tiles loaded on the map now (a sample).
  */
 import type { Map as MlMap, StyleSpecification } from 'maplibre-gl';
 
 import type { GeoCollection, GeoFeature } from '@/map/types';
+import { serviceErrorOf } from '@/sources/arcgis';
 
 import { currentMap } from './mapRef';
 
@@ -39,7 +40,11 @@ export function fetchGeoJson(url: string): Promise<GeoCollection> {
         if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
         return res.json();
       })
-      .then(asCollection);
+      .then((json: unknown) => {
+        const error = serviceErrorOf(json);
+        if (error) throw new Error(error);
+        return asCollection(json);
+      });
     p.catch(() => cache.delete(url)); // a failed fetch can be retried
     cache.set(url, p);
   }
