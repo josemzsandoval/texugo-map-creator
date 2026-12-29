@@ -1,11 +1,17 @@
 /**
- * Draws a map tile (Web Mercator) from a GeoZarr dataset. Pure: values in, RGBA out.
+ * Draws a map tile (Web Mercator) from a raster dataset. Pure: values in, RGBA out.
  */
 import type { XY } from './crs';
-import { GeoZarrError } from './error';
-import { levelReader, type ChunkValues } from './chunks';
-import { applyAffine, type Dataset, type Level, type Variable } from './metadata';
-import type { GeoZarrSpec, TileCoords } from './url';
+import { RasterError } from './error';
+import {
+  applyAffine,
+  type ChunkValues,
+  type Level,
+  type RasterDataset,
+  type RasterSpec,
+  type TileCoords,
+  type Variable,
+} from './model';
 
 export const TILE_SIZE = 256;
 /** A tile that needs more chunks than this is refused, not left to flood the network. */
@@ -113,10 +119,10 @@ function project(v: Variable, t: TileCoords, win: [number, number, number, numbe
 
 /** A variable's values at each pixel of a tile (NaN: no data), or null when it has none. */
 async function valuesAt(
-  ds: Dataset,
+  ds: RasterDataset,
   v: Variable,
   t: TileCoords,
-  select: GeoZarrSpec['select'],
+  select: RasterSpec['select'],
   size: number,
 ): Promise<Float32Array | null> {
   const win = windowOf(v, t, size);
@@ -131,7 +137,7 @@ async function valuesAt(
   );
   const west = v.crs.geographic ? Math.min(...xs) : null;
 
-  const reader = await levelReader(ds, v, level, select);
+  const reader = await ds.reader(v, level, select);
   const [x0, y0, x1, y1] = win;
   const cells = new Int32Array(size * size).fill(-1);
   const cellRows = new Int32Array(size * size);
@@ -155,7 +161,7 @@ async function valuesAt(
   }
   if (!wanted.size) return null;
   if (wanted.size > MAX_CHUNKS) {
-    throw new GeoZarrError(`"${v.name}" has no overviews for this zoom level: zoom in to see it.`);
+    throw new RasterError(`"${v.name}" has no overviews for this zoom level: zoom in to see it.`);
   }
   const chunks = new Map<number, ChunkValues>();
   await Promise.all(
@@ -198,8 +204,8 @@ function lookup(colors: string[]): Uint8Array {
 
 /** The tile's RGBA pixels, or null when no data falls in it. */
 export async function renderTile(
-  ds: Dataset,
-  spec: GeoZarrSpec,
+  ds: RasterDataset,
+  spec: RasterSpec,
   tile: TileCoords,
   size = TILE_SIZE,
 ): Promise<Uint8ClampedArray<ArrayBuffer> | null> {
@@ -212,13 +218,21 @@ export async function renderTile(
   const span = max - min || 1;
   const byte = (value: number) => Math.round(Math.min(1, Math.max(0, (value - min) / span)) * 255);
   const out = new Uint8ClampedArray(size * size * 4);
+  const palette = spec.palette ? variables[0]?.palette : undefined;
+  if (spec.palette && !palette) throw new RasterError('The data gives no colours for its values.');
   const ramp = channels.length === 1 ? lookup(spec.colors ?? GREYS) : null;
   const [r, g, b] = channels as Float32Array[];
   for (let i = 0; i < size * size; i++) {
     const v0 = r?.[i] as number;
-    if (Number.isNaN(v0)) continue;
     const o = i * 4;
-    if (ramp) {
+    if (palette) {
+      const k = v0 * 3;
+      if (!(k >= 0 && k < palette.length)) continue;
+      out[o] = palette[k] as number;
+      out[o + 1] = palette[k + 1] as number;
+      out[o + 2] = palette[k + 2] as number;
+    } else if (ramp) {
+      if (Number.isNaN(v0)) continue;
       const k = byte(v0) * 3;
       out[o] = ramp[k] as number;
       out[o + 1] = ramp[k + 1] as number;
@@ -226,7 +240,9 @@ export async function renderTile(
     } else {
       const v1 = g?.[i] as number;
       const v2 = b?.[i] as number;
-      if (Number.isNaN(v1) || Number.isNaN(v2)) continue;
+      const missing = [v0, v1, v2].filter(Number.isNaN).length;
+      if (missing > (ds.rgbNeedsOne ? 2 : 0)) continue;
+      // A missing value (NaN) is written as 0.
       out[o] = byte(v0);
       out[o + 1] = byte(v1);
       out[o + 2] = byte(v2);
@@ -268,15 +284,15 @@ function round(n: number): number {
 
 /** A range that shows most values (2nd–98th percentile), from the coarsest level. */
 export async function suggestRange(
-  ds: Dataset,
+  ds: RasterDataset,
   names: string[],
-  select?: GeoZarrSpec['select'],
+  select?: RasterSpec['select'],
 ): Promise<[number, number]> {
   const values: number[] = [];
   for (const name of names) {
     const v = await ds.variable(name);
     const level = v.levels.at(-1) as Level;
-    const reader = await levelReader(ds, v, level, select);
+    const reader = await ds.reader(v, level, select);
     const { chunkHeight: h, chunkWidth: w } = reader;
     const rows = Math.ceil(level.height / h);
     const cols = Math.ceil(level.width / w);

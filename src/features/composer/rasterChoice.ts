@@ -1,5 +1,5 @@
-/** Which variables a GeoZarr layer draws: one with a colour ramp, or three as RGB. */
-export type GeoZarrMode = 'ramp' | 'rgb';
+/** Which variables a raster layer draws: one with a colour ramp or the file's colours, or three. */
+export type RasterMode = 'ramp' | 'rgb' | 'palette';
 
 /** Names that usually hold red, green and blue (Sentinel-2 bands, or the colours). */
 const RGB_NAMES = [
@@ -9,9 +9,9 @@ const RGB_NAMES = [
 ];
 
 /** A first choice of variables for a mode, keeping the current first one when it can. */
-export function defaultVariables(mode: GeoZarrMode, names: string[], current = ''): string[] {
+export function defaultVariables(mode: RasterMode, names: string[], current = ''): string[] {
   const first = current || (names[0] ?? '');
-  if (mode === 'ramp') return [first];
+  if (mode !== 'rgb') return [first];
   const group = first.slice(0, first.lastIndexOf('/') + 1);
   for (const wanted of RGB_NAMES) {
     const found = wanted.map((w) =>

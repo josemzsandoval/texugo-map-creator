@@ -4,8 +4,8 @@
  *
  * Every source is self-describing in the exported style: GeoJSON by URL or inline,
  * OGC API Features and WFS as GeoJSON request URLs, tiles by template or TileJSON,
- * PMTiles through the `pmtiles://` protocol, GeoZarr through `geozarr://` tiles
- * (src/sources/geozarr), WMS as a GetMap tile template.
+ * PMTiles through the `pmtiles://` protocol, GeoZarr and COG through `geozarr://` and
+ * `cog://` tiles (src/sources/raster), WMS as a GetMap tile template.
  * All requests come from the browser, so services must allow cross-origin use (CORS).
  */
 import type { RasterSourceSpecification, SourceSpecification } from 'maplibre-gl';
@@ -16,12 +16,13 @@ import { newId, type InnerLayer, type SourceInfo, type SourceLegend } from '@/do
 import type { AddableSource, NewLayer } from '@/features/composer/styleModel';
 import i18n from '@/i18n';
 import type { GeoCollection } from '@/map/types';
-import { DEFAULT_GEOZARR_RAMP, getRamp } from '@/symbology/ramps';
+import { DEFAULT_RASTER_RAMP, getRamp } from '@/symbology/ramps';
 
-import type { Dataset, GeoZarrSpec, Variable } from './geozarr';
-import { geozarrTiles } from './geozarr/url';
 import { extentOf, geometryKinds, layersFor } from './geojson';
 import { DEFAULT_OVERVIEW_THRESHOLD, overviewZoom } from './overview';
+import { RasterError } from './raster/error';
+import { openRaster, rasterTiles, type RasterFormat } from './raster/formats';
+import type { RasterDataset, RasterSpec, Variable } from './raster/model';
 
 type Extent = [number, number, number, number];
 
@@ -426,45 +427,45 @@ export async function pmtilesSource(url: string, title?: string): Promise<Addabl
   };
 }
 
-// --- GeoZarr ----------------------------------------------------------------------------
+// --- Rasters read from a URL (GeoZarr, COG) ----------------------------------------------
 
-/** Run something that reads a GeoZarr store, with errors worded for the user. */
-async function readingZarr<T>(url: string, read: () => Promise<T>): Promise<T> {
-  const { GeoZarrError } = await import('./geozarr');
+/** Run something that reads raster data, with errors worded for the user. */
+async function reading<T>(url: string, read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (e) {
-    if (e instanceof GeoZarrError) throw new SourceError(e.message);
+    if (e instanceof RasterError) throw new SourceError(e.message);
     throw new SourceError(
       `Could not read ${url}: ${e instanceof Error ? e.message : String(e)} (the server must allow cross-origin requests, including ranges).`,
     );
   }
 }
 
-/** The variables of a GeoZarr store, group or array. */
-export async function geozarrDataset(url: string): Promise<Dataset> {
-  const href = absolute(url).replace(/\/+$/, '');
-  return readingZarr(href, async () => (await import('./geozarr')).dataset(href));
+/** Open a GeoZarr store, group or array, or a COG file. */
+export async function rasterDataset(format: RasterFormat, url: string): Promise<RasterDataset> {
+  const href = format === 'cog' ? absolute(url) : absolute(url).replace(/\/+$/, '');
+  return reading(href, () => openRaster(format, href));
 }
 
 /** A range that shows most values of these variables. */
-export async function geozarrRange(
-  ds: Dataset,
+export async function rasterRange(
+  ds: RasterDataset,
   variables: string[],
-  select?: GeoZarrSpec['select'],
+  select?: RasterSpec['select'],
 ): Promise<[number, number]> {
-  return readingZarr(ds.url, async () =>
-    (await import('./geozarr')).suggestRange(ds, variables, select),
+  return reading(ds.url, async () =>
+    (await import('./raster/render')).suggestRange(ds, variables, select),
   );
 }
 
 /** The raster source that draws `spec`. */
-export async function geozarrRaster(
-  ds: Dataset,
-  spec: GeoZarrSpec,
+export async function rasterSourceOf(
+  format: RasterFormat,
+  ds: RasterDataset,
+  spec: RasterSpec,
 ): Promise<{ source: RasterSourceSpecification; variables: Variable[] }> {
-  return readingZarr(ds.url, async () => {
-    const { zoomRange } = await import('./geozarr');
+  return reading(ds.url, async () => {
+    const { zoomRange } = await import('./raster/render');
     const variables = await Promise.all(spec.variables.map((v) => ds.variable(v)));
     const zooms = variables.map(zoomRange);
     const [w, s, e, n] = unionOf(variables.map((v) => v.extent));
@@ -473,7 +474,7 @@ export async function geozarrRaster(
       variables,
       source: {
         type: 'raster',
-        tiles: [geozarrTiles(spec)],
+        tiles: [rasterTiles(format, spec)],
         tileSize: 256,
         bounds: [w, Math.max(s, -85.0511), e, Math.min(n, 85.0511)],
         ...(minzoom ? { minzoom } : {}),
@@ -483,35 +484,66 @@ export async function geozarrRaster(
   });
 }
 
-/** One variable drawn with a colour ramp, or three as red, green and blue. */
-export async function geozarrSource(
-  ds: Dataset,
-  variables: string[],
+/** What to draw: one variable (ramp, or the file's own colours) or three (RGB). */
+export type RasterView = Pick<RasterSpec, 'variables' | 'palette'>;
+
+/** A full spec for a view, with its range of values and its colours. */
+export async function rasterSpec(
+  ds: RasterDataset,
+  { variables, palette }: RasterView,
+  { ramp = DEFAULT_RASTER_RAMP, select }: Pick<RasterSpec, 'ramp' | 'select'> = {},
+): Promise<RasterSpec> {
+  const base = { url: ds.url, variables, ...(select ? { select } : {}) };
+  if (palette) return { ...base, range: [0, 255], palette };
+  if (variables.length === 3) {
+    return { ...base, range: ds.rgbRange ?? (await rasterRange(ds, variables, select)) };
+  }
+  const { name, colors } = getRamp(ramp);
+  return {
+    ...base,
+    range: await rasterRange(ds, variables, select),
+    ramp: name,
+    colors: [...colors],
+  };
+}
+
+/** A new source and layer that draw this view. */
+export async function rasterSource(
+  format: RasterFormat,
+  ds: RasterDataset,
+  view: RasterView,
   title?: string,
 ): Promise<AddableSource> {
-  const range = await geozarrRange(ds, variables);
-  const ramp = getRamp(DEFAULT_GEOZARR_RAMP);
-  const { source, variables: read } = await geozarrRaster(ds, {
-    url: ds.url,
-    variables,
-    range,
-    ...(variables.length === 1 ? { ramp: ramp.name, colors: [...ramp.colors] } : {}),
-  });
+  const { source, variables } = await rasterSourceOf(format, ds, await rasterSpec(ds, view));
   const { minzoom } = source;
-  const name = titleFromUrl(ds.url).replace(/\.zarr$/i, '');
+  const name = titleFromUrl(ds.url).replace(/\.(zarr|tiff?)$/i, '');
+  const only = variables.length === 1 ? variables[0] : undefined;
+  const part =
+    format === 'geozarr'
+      ? only?.name
+      : ds.variables.length > 1 && only
+        ? only.title === only.name
+          ? i18n.t('Band {{band}}', { band: only.name })
+          : only.title
+        : undefined;
   return {
     id: newId('src'),
     source,
     info: {
-      kind: 'geozarr',
-      title:
-        title?.trim() ||
-        (read.length === 1 && variables[0] !== '.' ? `${name} · ${variables[0]}` : name),
+      kind: format,
+      title: title?.trim() || (part && part !== '.' ? `${name} · ${part}` : name),
       url: ds.url,
-      extent: unionOf(read.map((v) => v.extent)),
+      extent: unionOf(variables.map((v) => v.extent)),
       ...(minzoom ? { overview: { minzoom } } : {}),
     },
-    layers: [{ type: 'raster', ...(minzoom ? { minzoom } : {}) }],
+    layers: [
+      {
+        type: 'raster',
+        ...(minzoom ? { minzoom } : {}),
+        // The file's colours stand for classes: blending two gives a class that isn't there.
+        ...(view.palette ? { nearest: true } : {}),
+      },
+    ],
   };
 }
 

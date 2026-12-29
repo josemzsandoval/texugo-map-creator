@@ -11,11 +11,12 @@ import { useLayerFields } from '@/data/fields';
 import { newDeckLayer } from '@/deck/defaults';
 import { isGeoJsonKind, isVectorTileKind, type SourceInfo } from '@/document/meta';
 import type { DataStyleLayer, VectorStyleLayer } from '@/map/types';
+import { isRasterFormat } from '@/sources/raster/formats';
 
 import { useComposer } from './composerSlice';
 import { FilterPanel } from './FilterPanel';
-import { GeoZarrStyleSection } from './GeoZarrStyleSection';
 import { LabelsSection } from './LabelsSection';
+import { RasterDataSection } from './RasterDataSection';
 import { RasterStyleSection } from './RasterStyleSection';
 import { SourceKindBadge } from './SourceKindBadge';
 import { getOpacity, isVisible, newStyleLayer, withOpacity, withVisibility } from './styleModel';
@@ -124,7 +125,7 @@ export function LayerSidePanel({
               {t('The WMS draws this image with its own style; you can adjust how it is shown.')}
             </Alert>
           )}
-          {info?.kind === 'geozarr' && <GeoZarrStyleSection key={sourceId} sourceId={sourceId} />}
+          {isRasterFormat(info?.kind) && <RasterDataSection key={sourceId} sourceId={sourceId} />}
           <RasterStyleSection styleLayer={styleLayer} />
           <ZoomRangeSection styleLayer={styleLayer} />
         </div>
