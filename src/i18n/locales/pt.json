@@ -590,6 +590,7 @@
   "Redo (Ctrl+Shift+Z)": "Refazer (Ctrl+Shift+Z)",
   "References: the source of every deck.gl layer must exist and be a GeoJSON source, and deck.gl layer ids must differ from each other and from the style layer ids.": "Referências: a fonte de cada camada do deck.gl deve existir e ser uma fonte GeoJSON, e os ids das camadas do deck.gl devem ser diferentes entre si e dos ids das camadas do estilo.",
   "Reformat": "Reformatar",
+  "Release notes for {{version}}": "Notas da versão {{version}}",
   "Reload values": "Recarregar valores",
   "Remove {{title}}": "Remover {{title}}",
   "Remove group": "Remover grupo",

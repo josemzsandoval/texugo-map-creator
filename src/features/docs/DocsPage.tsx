@@ -9,8 +9,9 @@ import { ArrowSquareOut, Check, Copy, GithubLogo, MapTrifold } from '@phosphor-i
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { AUTHOR_GITHUB, AUTHOR_URL, REPO_URL } from '@/appInfo';
 import { Button } from '@/components/ui/Button';
-import { AUTHOR_GITHUB, AUTHOR_URL, REPO_URL } from '@/features/home/HomePage';
+import { VersionLink } from '@/components/VersionLink';
 import { SettingsMenu } from '@/features/settings/SettingsMenu';
 import { routeHref } from '@/router';
 import { DATA_EXAMPLES, FORMAT_NAMES } from '@/sources/examples';
@@ -243,6 +244,7 @@ export function DocsPage() {
             <img src="./logo.png" alt="" aria-hidden className="h-9 w-9" />
             <span className="font-semibold text-white">Texugo Map Creator</span>
           </a>
+          <VersionLink className="rounded text-xs text-admin-nav-muted hover:text-white" />
           <nav className="ml-auto flex items-center gap-1" aria-label={t('Site')}>
             <Button
               asChild
