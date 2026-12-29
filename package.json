@@ -1,7 +1,7 @@
 {
   "name": "texugo-map-creator",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Texugo Map Creator: compose a map in the browser and export it as a MapLibre style (with deck.gl overlays).",
   "scripts": {
