@@ -91,6 +91,21 @@ describe('home page', () => {
     );
   });
 
+  it('shows the release version, linked to its notes', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const { version } = JSON.parse(
+      readFileSync(resolve(__dirname, '../../../package.json'), 'utf8'),
+    ) as { version: string };
+    render(<HomePage />);
+    const link = screen.getByTestId('app-version');
+    expect(link).toHaveTextContent(`v${version}`);
+    expect(link).toHaveAttribute(
+      'href',
+      `https://github.com/josemzsandoval/texugo-map-creator/releases/tag/v${version}`,
+    );
+  });
+
   it('opens an example in the editor', async () => {
     render(<HomePage />);
     await userEvent.click(screen.getByRole('button', { name: /World cities/ }));

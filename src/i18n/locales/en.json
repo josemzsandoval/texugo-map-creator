@@ -586,6 +586,7 @@
   "Redo (Ctrl+Shift+Z)": "Redo (Ctrl+Shift+Z)",
   "References: the source of every deck.gl layer must exist and be a GeoJSON source, and deck.gl layer ids must differ from each other and from the style layer ids.": "References: the source of every deck.gl layer must exist and be a GeoJSON source, and deck.gl layer ids must differ from each other and from the style layer ids.",
   "Reformat": "Reformat",
+  "Release notes for {{version}}": "Release notes for {{version}}",
   "Reload values": "Reload values",
   "Remove {{title}}": "Remove {{title}}",
   "Remove group": "Remove group",

@@ -18,9 +18,11 @@ import {
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { AUTHOR_GITHUB, AUTHOR_URL, REPO_URL } from '@/appInfo';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { VersionLink } from '@/components/VersionLink';
 import { deckLayersOf } from '@/document/meta';
 import { isDirty, mapTitle, useComposer } from '@/features/composer/composerSlice';
 import { ImportDialog } from '@/features/io/ImportDialog';
@@ -30,10 +32,6 @@ import { navigate, routeHref } from '@/router';
 import { FONT_GIS_HOME, FONT_GIS_LICENSE_URL } from '@/symbology/fontGis';
 
 import { EXAMPLES, loadExample, type Example } from './examples';
-
-export const AUTHOR_GITHUB = 'josemzsandoval';
-export const AUTHOR_URL = `https://github.com/${AUTHOR_GITHUB}`;
-export const REPO_URL = `${AUTHOR_URL}/texugo-map-creator`;
 
 // --- the hero's map sheet: contour lines around a summit, over a graticule -----------
 
@@ -370,7 +368,8 @@ export function HomePage() {
             ·{' '}
             <a href={routeHref('docs')} className="underline hover:text-fg">
               {t('Documentation')}
-            </a>
+            </a>{' '}
+            · <VersionLink className="underline hover:text-fg" />
           </p>
           <p>
             {t('Point icons:')}{' '}
