@@ -22,6 +22,7 @@ export type SourceKind =
   | 'vector-xyz'
   | 'tilejson'
   | 'pmtiles'
+  | 'geozarr'
   | 'raster-xyz'
   | 'wms'
   | 'ogcapi'
@@ -33,6 +34,7 @@ export const SOURCE_KINDS: readonly SourceKind[] = [
   'vector-xyz',
   'tilejson',
   'pmtiles',
+  'geozarr',
   'raster-xyz',
   'wms',
   'ogcapi',
@@ -63,8 +65,8 @@ export interface SourceInfo {
   /** GeoJSON: how many features the data had when it was added. */
   feature_count?: number;
   /**
-   * Large GeoJSON: below its layers' lowest minzoom the map draws only the extent
-   * (a derived rectangle, see src/document/compile.ts). `minzoom` is the zoom the
+   * Large GeoJSON, and GeoZarr without overviews: below its layers' lowest minzoom the
+   * map draws only the extent (a derived rectangle, see src/document/compile.ts). `minzoom` is the zoom the
    * layers were given when the source was added.
    */
   overview?: { minzoom: number };

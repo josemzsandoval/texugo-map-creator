@@ -4,10 +4,11 @@
  *
  * Every source is self-describing in the exported style: GeoJSON by URL or inline,
  * OGC API Features and WFS as GeoJSON request URLs, tiles by template or TileJSON,
- * PMTiles through the `pmtiles://` protocol, WMS as a GetMap tile template.
+ * PMTiles through the `pmtiles://` protocol, GeoZarr through `geozarr://` tiles
+ * (src/sources/geozarr), WMS as a GetMap tile template.
  * All requests come from the browser, so services must allow cross-origin use (CORS).
  */
-import type { SourceSpecification } from 'maplibre-gl';
+import type { RasterSourceSpecification, SourceSpecification } from 'maplibre-gl';
 import { PMTiles } from 'pmtiles';
 
 import { asCollection, fetchGeoJson, MAX_BROWSER_BYTES, probeSize } from '@/data/features';
@@ -15,7 +16,10 @@ import { newId, type InnerLayer, type SourceInfo, type SourceLegend } from '@/do
 import type { AddableSource, NewLayer } from '@/features/composer/styleModel';
 import i18n from '@/i18n';
 import type { GeoCollection } from '@/map/types';
+import { DEFAULT_GEOZARR_RAMP, getRamp } from '@/symbology/ramps';
 
+import type { Dataset, GeoZarrSpec, Variable } from './geozarr';
+import { geozarrTiles } from './geozarr/url';
 import { extentOf, geometryKinds, layersFor } from './geojson';
 import { DEFAULT_OVERVIEW_THRESHOLD, overviewZoom } from './overview';
 
@@ -109,6 +113,15 @@ async function getXml(url: string): Promise<Document> {
   const ex = byTag(doc, 'ExceptionText')[0] ?? byTag(doc, 'ServiceException')[0];
   if (ex) throw new SourceError(ex.textContent?.trim() || 'The service reported an error.');
   return doc;
+}
+
+function unionOf(extents: Extent[]): Extent {
+  return extents.reduce((a, b) => [
+    Math.min(a[0], b[0]),
+    Math.min(a[1], b[1]),
+    Math.max(a[2], b[2]),
+    Math.max(a[3], b[3]),
+  ]);
 }
 
 function geojsonSource(
@@ -413,6 +426,95 @@ export async function pmtilesSource(url: string, title?: string): Promise<Addabl
   };
 }
 
+// --- GeoZarr ----------------------------------------------------------------------------
+
+/** Run something that reads a GeoZarr store, with errors worded for the user. */
+async function readingZarr<T>(url: string, read: () => Promise<T>): Promise<T> {
+  const { GeoZarrError } = await import('./geozarr');
+  try {
+    return await read();
+  } catch (e) {
+    if (e instanceof GeoZarrError) throw new SourceError(e.message);
+    throw new SourceError(
+      `Could not read ${url}: ${e instanceof Error ? e.message : String(e)} (the server must allow cross-origin requests, including ranges).`,
+    );
+  }
+}
+
+/** The variables of a GeoZarr store, group or array. */
+export async function geozarrDataset(url: string): Promise<Dataset> {
+  const href = absolute(url).replace(/\/+$/, '');
+  return readingZarr(href, async () => (await import('./geozarr')).dataset(href));
+}
+
+/** A range that shows most values of these variables. */
+export async function geozarrRange(
+  ds: Dataset,
+  variables: string[],
+  select?: GeoZarrSpec['select'],
+): Promise<[number, number]> {
+  return readingZarr(ds.url, async () =>
+    (await import('./geozarr')).suggestRange(ds, variables, select),
+  );
+}
+
+/** The raster source that draws `spec`. */
+export async function geozarrRaster(
+  ds: Dataset,
+  spec: GeoZarrSpec,
+): Promise<{ source: RasterSourceSpecification; variables: Variable[] }> {
+  return readingZarr(ds.url, async () => {
+    const { zoomRange } = await import('./geozarr');
+    const variables = await Promise.all(spec.variables.map((v) => ds.variable(v)));
+    const zooms = variables.map(zoomRange);
+    const [w, s, e, n] = unionOf(variables.map((v) => v.extent));
+    const minzoom = Math.max(...zooms.map((z) => z.minzoom));
+    return {
+      variables,
+      source: {
+        type: 'raster',
+        tiles: [geozarrTiles(spec)],
+        tileSize: 256,
+        bounds: [w, Math.max(s, -85.0511), e, Math.min(n, 85.0511)],
+        ...(minzoom ? { minzoom } : {}),
+        maxzoom: Math.max(minzoom, ...zooms.map((z) => z.maxzoom)),
+      },
+    };
+  });
+}
+
+/** One variable drawn with a colour ramp, or three as red, green and blue. */
+export async function geozarrSource(
+  ds: Dataset,
+  variables: string[],
+  title?: string,
+): Promise<AddableSource> {
+  const range = await geozarrRange(ds, variables);
+  const ramp = getRamp(DEFAULT_GEOZARR_RAMP);
+  const { source, variables: read } = await geozarrRaster(ds, {
+    url: ds.url,
+    variables,
+    range,
+    ...(variables.length === 1 ? { ramp: ramp.name, colors: [...ramp.colors] } : {}),
+  });
+  const { minzoom } = source;
+  const name = titleFromUrl(ds.url).replace(/\.zarr$/i, '');
+  return {
+    id: newId('src'),
+    source,
+    info: {
+      kind: 'geozarr',
+      title:
+        title?.trim() ||
+        (read.length === 1 && variables[0] !== '.' ? `${name} · ${variables[0]}` : name),
+      url: ds.url,
+      extent: unionOf(read.map((v) => v.extent)),
+      ...(minzoom ? { overview: { minzoom } } : {}),
+    },
+    layers: [{ type: 'raster', ...(minzoom ? { minzoom } : {}) }],
+  };
+}
+
 // --- OGC services -----------------------------------------------------------------------
 
 function byTag(node: Document | Element, name: string): Element[] {
@@ -578,14 +680,7 @@ export function wmsSource(
   // The placeholder must stay unencoded for MapLibre to fill it in.
   const tile = `${base}&BBOX={bbox-epsg-3857}`;
   const extents = layers.map((l) => l.extent).filter((e): e is Extent => !!e);
-  const extent = extents.length
-    ? (extents.reduce((a, b) => [
-        Math.min(a[0], b[0]),
-        Math.min(a[1], b[1]),
-        Math.max(a[2], b[2]),
-        Math.max(a[3], b[3]),
-      ]) as Extent)
-    : undefined;
+  const extent = extents.length ? unionOf(extents) : undefined;
   return {
     id: newId('src'),
     source: { type: 'raster', tiles: [tile], tileSize: 256 },

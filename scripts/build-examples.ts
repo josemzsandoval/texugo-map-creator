@@ -9,6 +9,7 @@ import { newDeckLayer } from '@/deck/defaults';
 import { validateDocument } from '@/document/validate';
 import { exportStyle, useComposer } from '@/features/composer/composerSlice';
 import { BASEMAPS, basemapSource, type Basemap } from '@/features/composer/basemaps';
+import { geozarrTiles } from '@/sources/geozarr/url';
 import { applyRenderer } from '@/symbology/renderers';
 import { DEFAULT_LABEL, withLabel } from '@/symbology/labels';
 import { withPolygonStroke } from '@/symbology/stroke';
@@ -231,3 +232,32 @@ scatterLayer.props.getFillColor = '#2f9e5b88';
 s().addDeckLayer(scatterLayer);
 s().setView({ center: [-60, 0], zoom: 2 });
 write('ogc-api-features.json');
+
+// 5. GeoZarr: a Sentinel-2 scene as red, green and blue (EOPF Explorer).
+s().newMap();
+s().setTitle('GeoZarr (Sentinel-2)');
+s().setDescription(
+  'A Sentinel-2 scene of Lisboa read directly from a GeoZarr store and drawn in natural colours.',
+);
+const scene =
+  'https://s3.explorer.eopf.copernicus.eu/esa-zarr-sentinel-explorer-fra/tests-output/sentinel-2-l2a/S2A_MSIL2A_20260920T113331_N0512_R080_T29SMC_20260920T200215.zarr/measurements/reflectance';
+s().addSource({
+  id: 'src_sentinel2',
+  source: {
+    type: 'raster',
+    tiles: [geozarrTiles({ url: scene, variables: ['b04', 'b03', 'b02'], range: [0, 0.25] })],
+    tileSize: 256,
+    bounds: [-10.1527, 37.8539, -8.8875, 38.849],
+    maxzoom: 14,
+    attribution: 'Contains modified Copernicus Sentinel data 2026',
+  },
+  info: {
+    kind: 'geozarr',
+    title: 'Sentinel-2, 20 September 2026',
+    url: scene,
+    extent: [-10.1527, 37.8539, -8.8875, 38.849],
+  },
+  layers: [{ type: 'raster' }],
+});
+s().setView({ center: [-9.2, 38.65], zoom: 9.5 });
+write('geozarr-sentinel-2.json');

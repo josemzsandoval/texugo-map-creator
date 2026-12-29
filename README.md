@@ -75,6 +75,8 @@ You need Node 20 or later.
   - Raster tiles: an XYZ template, or WMS. The app reads the WMS GetCapabilities and
     builds a GetMap tile URL with `{bbox-epsg-3857}`. You can choose a style for each
     WMS layer.
+  - GeoZarr (Zarr version 3 with the GeoZarr conventions), read directly from its URL. Draw
+    one variable with a colour ramp and a legend, or three as red, green and blue.
   - OGC API Features and WFS. The app lists the collections or feature types, then
     loads one GeoJSON request with a feature limit.
 - **Service legends** appear in the layer list. WMS layers use the `LegendURL` from
@@ -200,6 +202,14 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
   Other MapLibre viewers ignore this metadata. They draw the style without the deck.gl
   layers.
 
+- **GeoZarr layers** are raster sources with `geozarr://` tiles. Other viewers need the protocol
+  that draws them, published with the app as one module:
+
+  ```js
+  import { geozarrProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/geozarr-protocol.js';
+  maplibregl.addProtocol('geozarr', geozarrProtocol);
+  ```
+
 - **The JSON Schema** is in `public/schemas/texugo-map-creator-v1.schema.json`. The app
   checks a document in three steps when opening it:
   1. `validateStyleMin` from the MapLibre style spec.
@@ -208,16 +218,17 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
 
 ## Examples
 
-`examples/` holds four documents. Open them with **Open → File**.
+`examples/` holds five documents. Open them with **Open → File**.
 
-| File                    | Shows                                                                    |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `world-cities.json`     | inline GeoJSON, graduated circles, labels, a deck.gl Text layer          |
-| `deck-overlays.json`    | Arc, Hexagon and Heatmap layers on a dark basemap                        |
-| `vector-tiles-wms.json` | TileJSON vector tiles (MapLibre demo tiles) and a WMS overlay            |
-| `ogc-api-features.json` | an OGC API Features collection (pygeoapi demo) and a deck.gl Scatterplot |
+| File                      | Shows                                                                    |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `world-cities.json`       | inline GeoJSON, graduated circles, labels, a deck.gl Text layer          |
+| `deck-overlays.json`      | Arc, Hexagon and Heatmap layers on a dark basemap                        |
+| `vector-tiles-wms.json`   | TileJSON vector tiles (MapLibre demo tiles) and a WMS overlay            |
+| `ogc-api-features.json`   | an OGC API Features collection (pygeoapi demo) and a deck.gl Scatterplot |
+| `geozarr-sentinel-2.json` | a Sentinel-2 scene read from a GeoZarr store, as red, green and blue     |
 
-The last two need their public services to be online.
+The last three need their public services to be online.
 
 ## Project layout
 
@@ -227,6 +238,7 @@ src/
   deck/       deck.gl layer catalogue, accessor compiler, spec → layer registry
   data/       features of a source, field inference, class breaks / categories
   sources/    URL / file / service → MapLibre source (+ capabilities parsing)
+    geozarr/     the GeoZarr reader and its geozarr:// protocol (also built on its own)
   features/
     home/        home page: new map, draft, open, examples
     docs/        the documentation page (#/docs) and its checked examples
@@ -250,14 +262,14 @@ See [TECHNICAL.md](TECHNICAL.md) for how the parts fit together.
 
 ## Tech stack
 
-| Area           | Libraries                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Map            | [MapLibre GL JS](https://maplibre.org/), [MapLibre style spec](https://maplibre.org/maplibre-style-spec/), [PMTiles](https://github.com/protomaps/PMTiles)                                 |
-| Overlays       | [deck.gl](https://deck.gl/) (core, layers, aggregation layers, MapLibre interop)                                                                                                           |
-| UI             | [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), [Tailwind CSS](https://tailwindcss.com/), [Phosphor Icons](https://phosphoricons.com/), [dnd kit](https://dndkit.com/) |
-| State and data | [Zustand](https://zustand.docs.pmnd.rs/) + [zundo](https://github.com/charkour/zundo), [TanStack Query](https://tanstack.com/query), [zod](https://zod.dev/)                               |
-| i18n           | [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/)                                                                                                           |
-| Tooling        | [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), TypeScript, ESLint, Prettier                                                                                                     |
+| Area           | Libraries                                                                                                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Map            | [MapLibre GL JS](https://maplibre.org/), [MapLibre style spec](https://maplibre.org/maplibre-style-spec/), [PMTiles](https://github.com/protomaps/PMTiles), [zarrita](https://zarrita.dev/), [proj4js](https://github.com/proj4js/proj4js) |
+| Overlays       | [deck.gl](https://deck.gl/) (core, layers, aggregation layers, MapLibre interop)                                                                                                                                                           |
+| UI             | [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), [Tailwind CSS](https://tailwindcss.com/), [Phosphor Icons](https://phosphoricons.com/), [dnd kit](https://dndkit.com/)                                                 |
+| State and data | [Zustand](https://zustand.docs.pmnd.rs/) + [zundo](https://github.com/charkour/zundo), [TanStack Query](https://tanstack.com/query), [zod](https://zod.dev/)                                                                               |
+| i18n           | [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/)                                                                                                                                                           |
+| Tooling        | [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), TypeScript, ESLint, Prettier                                                                                                                                                     |
 
 ## Credits and attribution
 
@@ -305,6 +317,8 @@ Label glyphs and the vector-tiles example come from the
   (`demo.pygeoapi.io`).
 - `vector-tiles-wms.json` reads the [terrestris](https://www.terrestris.de/) OSM WMS
   (`ows.terrestris.de`), with data © OpenStreetMap contributors.
+- `geozarr-sentinel-2.json` reads a scene of the [EOPF Explorer](https://explorer.eopf.copernicus.eu/)
+  catalogue: contains modified Copernicus Sentinel data 2026.
 - The cities in `world-cities.json` and `deck-overlays.json` are hand-written sample data.
 
 ### Open-source libraries
@@ -314,7 +328,7 @@ Texugo Map Creator is built on open-source software, including:
 - MapLibre GL JS and PMTiles (BSD-3-Clause);
 - the MapLibre style spec (ISC);
 - deck.gl, React, Radix UI, Tailwind CSS, Phosphor Icons, Zustand, zundo, TanStack
-  Query, dnd kit, i18next, zod, Vite and Vitest (MIT).
+  Query, dnd kit, i18next, zarrita, proj4js, zod, Vite and Vitest (MIT).
 
 Each package keeps its own license, which `npm install` places in
 `node_modules/<package>/LICENSE`.

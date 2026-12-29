@@ -1,0 +1,61 @@
+{
+  "version": 8,
+  "name": "GeoZarr (Sentinel-2)",
+  "center": [-9.2, 38.65],
+  "zoom": 9.5,
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors",
+      "maxzoom": 19
+    },
+    "src_sentinel2": {
+      "type": "raster",
+      "tiles": [
+        "geozarr://tile/{z}/{x}/{y}?url=https%3A%2F%2Fs3.explorer.eopf.copernicus.eu%2Fesa-zarr-sentinel-explorer-fra%2Ftests-output%2Fsentinel-2-l2a%2FS2A_MSIL2A_20260920T113331_N0512_R080_T29SMC_20260920T200215.zarr%2Fmeasurements%2Freflectance&var=b04&var=b03&var=b02&range=0%2C0.25"
+      ],
+      "tileSize": 256,
+      "bounds": [-10.1527, 37.8539, -8.8875, 38.849],
+      "maxzoom": 14,
+      "attribution": "Contains modified Copernicus Sentinel data 2026"
+    }
+  },
+  "layers": [
+    {
+      "id": "basemap",
+      "type": "raster",
+      "source": "basemap"
+    },
+    {
+      "id": "lyr_be42d9ab",
+      "type": "raster",
+      "source": "src_sentinel2",
+      "paint": {
+        "raster-opacity": 1
+      },
+      "metadata": {
+        "texugo_map_creator": {
+          "layer_id": "src_sentinel2"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "texugo_map_creator": {
+      "schema_version": 1,
+      "title": "GeoZarr (Sentinel-2)",
+      "sources": {
+        "src_sentinel2": {
+          "kind": "geozarr",
+          "title": "Sentinel-2, 20 September 2026",
+          "url": "https://s3.explorer.eopf.copernicus.eu/esa-zarr-sentinel-explorer-fra/tests-output/sentinel-2-l2a/S2A_MSIL2A_20260920T113331_N0512_R080_T29SMC_20260920T200215.zarr/measurements/reflectance",
+          "extent": [-10.1527, 37.8539, -8.8875, 38.849]
+        }
+      },
+      "deck": [],
+      "description": "A Sentinel-2 scene of Lisboa read directly from a GeoZarr store and drawn in natural colours."
+    }
+  }
+}
