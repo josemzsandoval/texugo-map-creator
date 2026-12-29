@@ -9,6 +9,7 @@ import { newDeckLayer } from '@/deck/defaults';
 import { validateDocument } from '@/document/validate';
 import { exportStyle, useComposer } from '@/features/composer/composerSlice';
 import { BASEMAPS, basemapSource, type Basemap } from '@/features/composer/basemaps';
+import { cogTiles } from '@/sources/cog/url';
 import { geozarrTiles } from '@/sources/geozarr/url';
 import { applyRenderer } from '@/symbology/renderers';
 import { DEFAULT_LABEL, withLabel } from '@/symbology/labels';
@@ -261,3 +262,32 @@ s().addSource({
 });
 s().setView({ center: [-9.2, 38.65], zoom: 9.5 });
 write('geozarr-sentinel-2.json');
+
+// 6. COG: a Sentinel-2 true-colour image (Earth Search, on AWS).
+s().newMap();
+s().setTitle('COG (Sentinel-2)');
+s().setDescription(
+  'A Sentinel-2 true-colour image of Lisboa read directly from a Cloud Optimized GeoTIFF.',
+);
+const image =
+  'https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/29/S/MC/2026/12/S2A_T29SMC_20261226T113019_L2A/TCI.tif';
+s().addSource({
+  id: 'src_truecolour',
+  source: {
+    type: 'raster',
+    tiles: [cogTiles({ url: image, variables: ['1', '2', '3'], range: [0, 255] })],
+    tileSize: 256,
+    bounds: [-10.1528, 37.8539, -8.8875, 38.849],
+    maxzoom: 14,
+    attribution: 'Contains modified Copernicus Sentinel data 2026',
+  },
+  info: {
+    kind: 'cog',
+    title: 'Sentinel-2, 26 December 2026',
+    url: image,
+    extent: [-10.1528, 37.8539, -8.8875, 38.849],
+  },
+  layers: [{ type: 'raster' }],
+});
+s().setView({ center: [-9.2, 38.65], zoom: 9.5 });
+write('cog-sentinel-2.json');

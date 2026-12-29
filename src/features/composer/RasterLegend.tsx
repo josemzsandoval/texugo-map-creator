@@ -1,6 +1,6 @@
 /**
  * The legend of a raster map service layer (src/symbology/rasterLegend.ts): WMS
- * legend images, the ArcGIS REST legend, or the colour ramp of a GeoZarr variable.
+ * legend images, the ArcGIS REST legend, or the colour ramp of a GeoZarr variable or a COG band.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -81,11 +81,13 @@ function ArcgisLegend({ root }: { root: string }) {
 }
 
 function RampLegend({ legend }: { legend: Extract<RasterLegendSource, { kind: 'ramp' }> }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const text = (n: number) => n.toLocaleString(i18n.language, { maximumSignificantDigits: 6 });
   return (
     <>
-      <div className="mb-1 truncate font-medium text-slate-700">{legend.field}</div>
+      <div className="mb-1 truncate font-medium text-slate-700">
+        {legend.field ?? t('Band {{band}}', { band: legend.band })}
+      </div>
       <div
         className="h-3 w-full rounded-sm ring-1 ring-black/10"
         style={{ background: `linear-gradient(90deg, ${legend.colors.join(', ')})` }}

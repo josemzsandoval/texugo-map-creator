@@ -41,6 +41,8 @@ export interface NewLayer {
   color?: string;
   /** Draw from this zoom on (large datasets). */
   minzoom?: number;
+  /** Raster: keep the cells' own colours when they are enlarged. */
+  nearest?: boolean;
 }
 
 /** What the add-layer dialog hands over: a source, how it was added, and its first layers. */
@@ -100,7 +102,10 @@ export function newStyleLayer(sourceId: string, id: string, l: NewLayer): DataSt
     ...(l.source_layer ? { 'source-layer': l.source_layer } : {}),
     ...(l.geometry ? { filter: geometryFilter(l.geometry) } : {}),
     ...(l.minzoom ? { minzoom: l.minzoom } : {}),
-    paint: defaultPaint(l.type, color),
+    paint: {
+      ...defaultPaint(l.type, color),
+      ...(l.nearest ? { 'raster-resampling': 'nearest' } : {}),
+    },
     metadata: {
       [META_KEY]: {
         layer_id: sourceId,

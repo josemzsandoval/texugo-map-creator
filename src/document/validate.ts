@@ -11,7 +11,7 @@
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 
-import { isGeoZarrUrl, parseGeoZarrUrl } from '@/sources/geozarr/url';
+import { rasterSpecOf } from '@/sources/raster/formats';
 
 import { decompileStyle } from './compile';
 import { META_KEY, SCHEMA_VERSION, mapMetaOf, type SourceInfo, type SourceKind } from './meta';
@@ -36,7 +36,8 @@ function kindOf(src: SourceSpecification): SourceKind | null {
   if (src.type === 'raster') {
     const tiles = (src as { tiles?: string[] }).tiles ?? [];
     if (url?.startsWith('pmtiles://')) return 'pmtiles';
-    if (tiles.some(isGeoZarrUrl)) return 'geozarr';
+    const drawn = rasterSpecOf(src);
+    if (drawn) return drawn.format;
     if (tiles.some((t) => /request=getmap/i.test(t))) return 'wms';
     return url ? 'tilejson' : 'raster-xyz';
   }
@@ -67,11 +68,11 @@ export function adoptStyle(style: StyleSpecification): {
     const kind = spec ? kindOf(spec) : null;
     if (!kind) return l;
     const sourceLayer = (l as { 'source-layer'?: string })['source-layer'];
-    const zarr = kind === 'geozarr' && parseGeoZarrUrl((spec as { tiles?: string[] }).tiles?.[0]);
+    const drawn = rasterSpecOf(spec);
     sources[src] ??= {
       kind,
       title: src,
-      ...(zarr ? { url: zarr.url } : {}),
+      ...(drawn ? { url: drawn.spec.url } : {}),
       ...(typeof (spec as { url?: string }).url === 'string'
         ? { url: (spec as { url: string }).url }
         : {}),

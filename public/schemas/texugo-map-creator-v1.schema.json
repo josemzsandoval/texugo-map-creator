@@ -17,7 +17,7 @@
     "projection": { "type": "object" },
     "sources": {
       "type": "object",
-      "description": "MapLibre sources. GeoJSON data is a URL or inline; vector/raster tiles by `tiles`, a TileJSON `url`, `pmtiles://<url>`, or (raster) `geozarr://tile/{z}/{x}/{y}?url=<store>&var=<variable>&range=<min>,<max>`.",
+      "description": "MapLibre sources. GeoJSON data is a URL or inline; vector/raster tiles by `tiles`, a TileJSON `url`, `pmtiles://<url>`, or (raster) `geozarr://tile/{z}/{x}/{y}?url=<store>&var=<variable>&range=<min>,<max>` or `cog://tile/{z}/{x}/{y}?url=<file>&band=<number>&range=<min>,<max>`.",
       "additionalProperties": {
         "type": "object",
         "required": ["type"],
@@ -194,6 +194,7 @@
             "tilejson",
             "pmtiles",
             "geozarr",
+            "cog",
             "raster-xyz",
             "wms",
             "ogcapi",
@@ -238,7 +239,7 @@
         },
         "overview": {
           "type": "object",
-          "description": "Large GeoJSON, and GeoZarr without overviews: below its layers' lowest minzoom the exported style draws only the extent (a derived `<source>__extent` source and layer).",
+          "description": "Large GeoJSON, and GeoZarr and COG without overviews: below its layers' lowest minzoom the exported style draws only the extent (a derived `<source>__extent` source and layer).",
           "required": ["minzoom"],
           "properties": { "minzoom": { "type": "number", "minimum": 0, "maximum": 24 } }
         }

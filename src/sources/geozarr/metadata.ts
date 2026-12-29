@@ -12,54 +12,37 @@
  */
 import * as zarr from 'zarrita';
 
-import { crsOf, type Crs, type Extent, type XY } from './crs';
-import { GeoZarrError } from './error';
-
-/** `[a, b, c, d, e, f]`: x = a·col + b·row + c, y = d·col + e·row + f (cell corners). */
-export type Affine = [number, number, number, number, number, number];
+import { RasterError } from '../raster/error';
+import {
+  extentOf,
+  resolutionOf,
+  type Affine,
+  type Dimension,
+  type Level as BaseLevel,
+  type RasterDataset,
+  type Variable as BaseVariable,
+} from '../raster/model';
+import { levelReader } from './chunks';
+import { crsOf } from './crs';
 
 export type Store = zarr.Readable;
 export type StoreFactory = (url: string) => Store;
 
-export interface Level {
+export type { Dimension };
+
+export interface Level extends BaseLevel {
   /** Path of the array in the store. */
   path: string;
-  width: number;
-  height: number;
-  transform: Affine;
-  /** Cell size in CRS units. */
-  resolution: number;
   /** Position of y and x among the array's dimensions. */
   yAxis: number;
   xAxis: number;
 }
 
-export interface Dimension {
-  name: string;
-  size: number;
-}
+export type Variable = BaseVariable<Level>;
 
-export interface Variable {
-  name: string;
-  title: string;
-  units?: string;
-  crs: Crs;
-  /** Finest first. */
-  levels: Level[];
-  /** The dimensions that are not x or y (time, band…). */
-  dimensions: Dimension[];
-  /** Lon/lat. */
-  extent: Extent;
-}
-
-export interface Dataset {
-  /** Where the variables' names start from (an array's URL gives its group). */
-  url: string;
+/** `url`: where the variables' names start from (an array's URL gives its group). */
+export interface Dataset extends RasterDataset<Level> {
   store: Store;
-  /** Empty when the store does not list its content; ask `variable()` by name. */
-  variables: Variable[];
-  /** A variable by name (also one that is not listed). */
-  variable: (name: string) => Promise<Variable>;
 }
 
 type Attrs = Record<string, unknown>;
@@ -114,39 +97,6 @@ function asAffine(v: unknown): Affine | null {
   if (!Array.isArray(v) || v.length !== 6 || !v.every((n) => Number.isFinite(n))) return null;
   const t = v as Affine;
   return t[0] * t[4] - t[1] * t[3] !== 0 ? t : null;
-}
-
-const resolutionOf = (t: Affine) => Math.sqrt(Math.abs(t[0] * t[4] - t[1] * t[3]));
-
-export function applyAffine(t: Affine, col: number, row: number): XY {
-  return [t[0] * col + t[1] * row + t[2], t[3] * col + t[4] * row + t[5]];
-}
-
-/** The lon/lat box of a level: inside points too, for areas around a pole. */
-function extentOf(level: Level, crs: Crs): Extent {
-  const N = 20;
-  const e: Extent = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let i = 0; i <= N; i++) {
-    for (let j = 0; j <= N; j++) {
-      const xy = applyAffine(level.transform, (level.width * i) / N, (level.height * j) / N);
-      const p = crs.geographic ? xy : crs.inverse(xy);
-      if (!p) continue;
-      e[0] = Math.min(e[0], p[0]);
-      e[1] = Math.min(e[1], p[1]);
-      e[2] = Math.max(e[2], p[0]);
-      e[3] = Math.max(e[3], p[1]);
-    }
-  }
-  if (e[0] > e[2]) throw new GeoZarrError('The position of the data could not be worked out.');
-  if (e[0] >= 180) {
-    e[0] -= 360;
-    e[2] -= 360;
-  } else if (e[2] > 180 + 1e-6 || e[0] < -180 - 1e-6) {
-    // Longitudes 0–360, or across the antimeridian.
-    e[0] = -180;
-    e[2] = 180;
-  }
-  return [Math.max(e[0], -180), Math.max(e[1], -90), Math.min(e[2], 180), Math.min(e[3], 90)];
 }
 
 class Reader {
@@ -210,7 +160,7 @@ class Reader {
       if (v) return v;
     }
     // 3. A single array.
-    if (node?.node_type !== 'array') throw new GeoZarrError(`There is no variable "${name}".`);
+    if (node?.node_type !== 'array') throw new RasterError(`There is no variable "${name}".`);
     const chain = [node.attributes ?? {}, ...(path ? [parent?.attributes ?? {}] : [])];
     // One level of a pyramid of arrays, asked for by itself, still has its layout item.
     const item = layout?.find((l) => join(parentPath, l.asset) === path) ?? {};
@@ -255,12 +205,12 @@ class Reader {
 
     const proj = first.chain.find((a) => a['proj:code'] || a['proj:wkt2'] || a['proj:projjson']);
     if (!proj) {
-      throw new GeoZarrError(
+      throw new RasterError(
         `"${name}" has no coordinate system: this is not GeoZarr data (no proj:code, proj:wkt2 or proj:projjson).`,
       );
     }
     if (!NUMERIC.test(String(first.node.data_type))) {
-      throw new GeoZarrError(`"${name}" does not hold numbers (${String(first.node.data_type)}).`);
+      throw new RasterError(`"${name}" does not hold numbers (${String(first.node.data_type)}).`);
     }
 
     // Older data gives one transform for the pyramid: that of its largest level.
@@ -270,14 +220,14 @@ class Reader {
       const shape = p.node.shape ?? [];
       const dims = nearest(p.chain, 'spatial:dimensions');
       if (!Array.isArray(dims) || dims.length !== 2) {
-        throw new GeoZarrError(
+        throw new RasterError(
           `"${name}" does not say where it lies: this is not GeoZarr data (no spatial:dimensions and spatial:transform).`,
         );
       }
       const yAxis = names.indexOf(dims[0] as string);
       const xAxis = names.indexOf(dims[1] as string);
       if (yAxis < 0 || xAxis < 0) {
-        throw new GeoZarrError(`"${name}" has no dimensions named ${dims.join(' and ')}.`);
+        throw new RasterError(`"${name}" has no dimensions named ${dims.join(' and ')}.`);
       }
       return { yAxis, xAxis, height: shape[yAxis] ?? 0, width: shape[xAxis] ?? 0 };
     });
@@ -287,7 +237,7 @@ class Reader {
       const size = sizes[i] as (typeof sizes)[number];
       const type = p.item['spatial:transform_type'] ?? nearest(p.chain, 'spatial:transform_type');
       if (type !== undefined && type !== 'affine') {
-        throw new GeoZarrError(
+        throw new RasterError(
           `"${name}" uses a transform that is not supported (${String(type)}).`,
         );
       }
@@ -301,7 +251,7 @@ class Reader {
         t = [a * sx, b * sy, c, d * sx, e * sy, f];
       }
       if (!t) {
-        throw new GeoZarrError(
+        throw new RasterError(
           `"${name}" does not say where it lies: this is not GeoZarr data (no spatial:transform).`,
         );
       }
@@ -366,6 +316,22 @@ function hasContents(
   return typeof (store as { contents?: unknown }).contents === 'function';
 }
 
+function datasetOf(
+  url: string,
+  store: Store,
+  variables: Variable[],
+  variable: Dataset['variable'],
+): Dataset {
+  const ds: Dataset = {
+    url,
+    store,
+    variables,
+    variable,
+    reader: (v, level, select) => levelReader(ds, v, level as Level, select),
+  };
+  return ds;
+}
+
 /**
  * Open a GeoZarr store, group or array. An array that depends on its group (or on the
  * pyramid it is a level of) is opened from there, with that one variable listed.
@@ -389,7 +355,7 @@ export async function openDataset(
   const root = await reader.node('');
   if (!root) {
     const old = await Promise.all(['/.zgroup', '/.zarray'].map((k) => raw.get(k as `/${string}`)));
-    throw new GeoZarrError(
+    throw new RasterError(
       old.some(Boolean)
         ? 'This is Zarr version 2; GeoZarr needs version 3.'
         : 'There is no Zarr version 3 data at this address (no zarr.json).',
@@ -399,7 +365,7 @@ export async function openDataset(
 
   if (root.node_type === 'array') {
     try {
-      return { url, store, variables: [await variable('.')], variable };
+      return datasetOf(url, store, [await variable('.')], variable);
     } catch (own) {
       const leaf = decodeURIComponent(leafOf(new URL(url).pathname.replace(/\/+$/, '')));
       let up = parentUrl(url);
@@ -409,7 +375,7 @@ export async function openDataset(
         const ds = new Reader(makeStore(base));
         try {
           const v = await ds.variable(leaf);
-          return { url: base, store: ds.store, variables: [v], variable: (n) => ds.variable(n) };
+          return datasetOf(base, ds.store, [v], (n) => ds.variable(n));
         } catch {
           up = parentUrl(base);
         }
@@ -418,17 +384,17 @@ export async function openDataset(
     }
   }
 
-  if (!contents) return { url, store, variables: [], variable };
+  if (!contents) return datasetOf(url, store, [], variable);
   const variables: Variable[] = [];
   let problem: unknown = null;
   for (const name of await reader.names(contents)) {
     try {
       variables.push(await variable(name));
     } catch (e) {
-      if (!(e instanceof GeoZarrError)) throw e;
+      if (!(e instanceof RasterError)) throw e;
       problem ??= e;
     }
   }
-  if (!variables.length) throw problem ?? new GeoZarrError('The store has no variables to draw.');
-  return { url, store, variables, variable };
+  if (!variables.length) throw problem ?? new RasterError('The store has no variables to draw.');
+  return datasetOf(url, store, variables, variable);
 }

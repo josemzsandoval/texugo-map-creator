@@ -1,6 +1,6 @@
 /**
  * Add data to the map: GeoJSON (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
- * raster tiles, WMS and GeoZarr, OGC API Features and WFS.
+ * raster tiles, WMS, GeoZarr and COG, OGC API Features and WFS.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,19 +15,19 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs';
 import { LARGE_URL_BYTES, probeSize } from '@/data/features';
 import { useComposer } from '@/features/composer/composerSlice';
-import { defaultVariables } from '@/features/composer/geozarrChoice';
-import { GeoZarrVariables } from '@/features/composer/GeoZarrVariables';
+import { defaultVariables } from '@/features/composer/rasterChoice';
+import { ApproximateNote, RasterVariables } from '@/features/composer/RasterVariables';
 import type { AddableSource } from '@/features/composer/styleModel';
 import { selectClass } from '@/features/composer/SymbologyEditor';
 import {
   DEFAULT_FEATURE_LIMIT,
   geojsonFromFile,
   geojsonFromUrl,
-  geozarrDataset,
-  geozarrSource,
   ogcCollections,
   ogcSource,
   pmtilesSource,
+  rasterDataset,
+  rasterSource,
   rasterXyz,
   SourceError,
   tileJson,
@@ -39,10 +39,12 @@ import {
   wmsCapabilities,
   wmsSource,
   type OgcCollection,
+  type RasterView,
   type ServiceLayer,
 } from '@/sources/build';
-import type { Dataset } from '@/sources/geozarr';
 import { getOverviewThreshold, setOverviewThreshold } from '@/sources/overview';
+import { isRasterFormat, type RasterFormat } from '@/sources/raster/formats';
+import type { RasterDataset } from '@/sources/raster/model';
 
 import { announceOverview } from './announceOverview';
 import { addAsDeckLayer } from './deckFallback';
@@ -472,30 +474,27 @@ function WmsLayerExtras({
   );
 }
 
-/** GeoZarr: read the store's variables, then choose what to draw. */
-function GeoZarrForm({ onDone }: { onDone: () => void }) {
+/** GeoZarr and COG: read what the data holds, then choose what to draw. */
+function RasterDataForm({ format, onDone }: { format: RasterFormat; onDone: () => void }) {
   const { t } = useTranslation();
   const { busy, error, setError, run } = useAdder(onDone);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
-  const [data, setData] = useState<Dataset | null>(null);
-  const [variables, setVariables] = useState<string[]>([]);
+  const [data, setData] = useState<RasterDataset | null>(null);
+  const [view, setView] = useState<RasterView>({ variables: [] });
   const [loading, setLoading] = useState(false);
   const typed = useRef('');
+  const cog = format === 'cog';
 
   const discover = async () => {
     setLoading(true);
     setError(null);
     try {
-      const ds = await geozarrDataset(url);
+      const ds = await rasterDataset(format, url);
       if (typed.current !== url) return; // the address changed while it loaded
       setData(ds);
-      setVariables(
-        defaultVariables(
-          'ramp',
-          ds.variables.map((v) => v.name),
-        ),
-      );
+      const names = ds.variables.map((v) => v.name);
+      setView(ds.natural ?? { variables: defaultVariables('ramp', names) });
     } catch (e) {
       if (typed.current === url) setError(errorText(e));
     } finally {
@@ -507,15 +506,21 @@ function GeoZarrForm({ onDone }: { onDone: () => void }) {
     <Form
       error={error}
       onSubmit={() =>
-        data ? void run(() => geozarrSource(data, variables, title)) : void discover()
+        data ? void run(() => rasterSource(format, data, view, title)) : void discover()
       }
     >
       <Field
         id="z-url"
-        label={t('GeoZarr address')}
-        hint={t(
-          'A Zarr version 3 store, group or array with GeoZarr metadata. The server must allow cross-origin range requests.',
-        )}
+        label={cog ? t('COG address') : t('GeoZarr address')}
+        hint={
+          cog
+            ? t(
+                'A Cloud Optimized GeoTIFF (.tif). The server must allow cross-origin range requests.',
+              )
+            : t(
+                'A Zarr version 3 store, group or array with GeoZarr metadata. The server must allow cross-origin range requests.',
+              )
+        }
       >
         <Input
           id="z-url"
@@ -526,7 +531,7 @@ function GeoZarrForm({ onDone }: { onDone: () => void }) {
             setUrl(e.target.value);
             setData(null);
           }}
-          placeholder="https://example.org/data.zarr"
+          placeholder={cog ? 'https://example.org/image.tif' : 'https://example.org/data.zarr'}
         />
       </Field>
       {data && (
@@ -536,13 +541,15 @@ function GeoZarrForm({ onDone }: { onDone: () => void }) {
               {t('This store does not list its variables: type the name of the one to draw.')}
             </Alert>
           )}
-          <GeoZarrVariables
+          <RasterVariables
             idPrefix="z"
-            names={data.variables}
-            value={variables}
-            onChange={setVariables}
+            format={format}
+            data={data}
+            value={view}
+            onChange={setView}
             disabled={busy}
           />
+          {data.approximate && <ApproximateNote />}
           <Field id="z-title" label={t('Title (optional)')}>
             <Input id="z-title" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
@@ -551,9 +558,9 @@ function GeoZarrForm({ onDone }: { onDone: () => void }) {
       <Button
         type="submit"
         loading={busy || loading}
-        disabled={!url.trim() || (!!data && variables.some((v) => !v))}
+        disabled={!url.trim() || (!!data && view.variables.some((v) => !v))}
       >
-        {data ? t('Add layer') : t('List variables')}
+        {data ? t('Add layer') : cog ? t('Read the file') : t('List variables')}
       </Button>
     </Form>
   );
@@ -562,7 +569,7 @@ function GeoZarrForm({ onDone }: { onDone: () => void }) {
 function RasterTab({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
   const { busy, error, setError, run } = useAdder(onDone);
-  const [mode, setMode] = useState<'wms' | 'xyz' | 'geozarr'>('wms');
+  const [mode, setMode] = useState<'wms' | 'xyz' | RasterFormat>('wms');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [tileSize, setTileSize] = useState(256);
@@ -612,15 +619,16 @@ function RasterTab({ onDone }: { onDone: () => void }) {
         { value: 'wms', label: 'WMS' },
         { value: 'xyz', label: t('XYZ tiles') },
         { value: 'geozarr', label: 'GeoZarr' },
+        { value: 'cog', label: 'COG' },
       ]}
       label={t('Raster source')}
     />
   );
-  if (mode === 'geozarr') {
+  if (isRasterFormat(mode)) {
     return (
       <div className="space-y-3">
         {modes}
-        <GeoZarrForm onDone={onDone} />
+        <RasterDataForm key={mode} format={mode} onDone={onDone} />
       </div>
     );
   }
@@ -815,7 +823,7 @@ export function AddLayerDialog({
           <TabsList className="mb-4 flex-wrap">
             <TabsTrigger value="geojson">GeoJSON</TabsTrigger>
             <TabsTrigger value="vector">{t('Vector tiles')}</TabsTrigger>
-            <TabsTrigger value="raster">{t('Raster / WMS / GeoZarr')}</TabsTrigger>
+            <TabsTrigger value="raster">{t('Raster / WMS')}</TabsTrigger>
             <TabsTrigger value="features">{t('OGC API / WFS')}</TabsTrigger>
           </TabsList>
           <TabsContent value="geojson">

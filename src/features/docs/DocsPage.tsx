@@ -36,6 +36,7 @@ const SOURCE_KINDS = [
   'tilejson',
   'pmtiles',
   'geozarr',
+  'cog',
   'raster-xyz',
   'wms',
   'ogcapi',
@@ -327,7 +328,7 @@ export function DocsPage() {
               </li>
               <li>
                 {rt(
-                  'Press {{add}} to add data: GeoJSON files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, WMS, WFS and OGC API Features.',
+                  'Press {{add}} to add data: GeoJSON files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, Cloud Optimized GeoTIFF (COG), WMS, WFS and OGC API Features.',
                   { add: b(t('Add layer')) },
                 )}
               </li>
@@ -680,10 +681,12 @@ export function DocsPage() {
               </li>
               <li>
                 {rt(
-                  'GeoZarr sources ({{gz}}) need the GeoZarr protocol: a JavaScript module published with this app ({{file}}). The example imports it; you can also host a copy.',
+                  'GeoZarr ({{gz}}) and COG ({{cog}}) sources need their protocols: JavaScript modules published with this app ({{gzFile}}, {{cogFile}}). The example imports them; you can also host copies.',
                   {
                     gz: <C>geozarr://…</C>,
-                    file: <C>geozarr-protocol.js</C>,
+                    cog: <C>cog://…</C>,
+                    gzFile: <C>geozarr-protocol.js</C>,
+                    cogFile: <C>cog-protocol.js</C>,
                   },
                 )}
               </li>

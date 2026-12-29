@@ -77,6 +77,8 @@ You need Node 20 or later.
     WMS layer.
   - GeoZarr (Zarr version 3 with the GeoZarr conventions), read directly from its URL. Draw
     one variable with a colour ramp and a legend, or three as red, green and blue.
+  - Cloud Optimized GeoTIFF (COG), read directly from its URL. Draw one band with a colour ramp
+    and a legend, three as red, green and blue, or the colours that the file gives its classes.
   - OGC API Features and WFS. The app lists the collections or feature types, then
     loads one GeoJSON request with a feature limit.
 - **Service legends** appear in the layer list. WMS layers use the `LegendURL` from
@@ -202,12 +204,14 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
   Other MapLibre viewers ignore this metadata. They draw the style without the deck.gl
   layers.
 
-- **GeoZarr layers** are raster sources with `geozarr://` tiles. Other viewers need the protocol
-  that draws them, published with the app as one module:
+- **GeoZarr and COG layers** are raster sources with `geozarr://` and `cog://` tiles. Other viewers
+  need the protocol that draws them. Each is published with the app as one module:
 
   ```js
   import { geozarrProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/geozarr-protocol.js';
+  import { cogProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/cog-protocol.js';
   maplibregl.addProtocol('geozarr', geozarrProtocol);
+  maplibregl.addProtocol('cog', cogProtocol);
   ```
 
 - **The JSON Schema** is in `public/schemas/texugo-map-creator-v1.schema.json`. The app
@@ -218,7 +222,7 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
 
 ## Examples
 
-`examples/` holds five documents. Open them with **Open → File**.
+`examples/` holds six documents. Open them with **Open → File**.
 
 | File                      | Shows                                                                    |
 | ------------------------- | ------------------------------------------------------------------------ |
@@ -227,8 +231,9 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
 | `vector-tiles-wms.json`   | TileJSON vector tiles (MapLibre demo tiles) and a WMS overlay            |
 | `ogc-api-features.json`   | an OGC API Features collection (pygeoapi demo) and a deck.gl Scatterplot |
 | `geozarr-sentinel-2.json` | a Sentinel-2 scene read from a GeoZarr store, as red, green and blue     |
+| `cog-sentinel-2.json`     | a Sentinel-2 true-colour image read from a Cloud Optimized GeoTIFF       |
 
-The last three need their public services to be online.
+The last four need their public services to be online.
 
 ## Project layout
 
@@ -238,7 +243,9 @@ src/
   deck/       deck.gl layer catalogue, accessor compiler, spec → layer registry
   data/       features of a source, field inference, class breaks / categories
   sources/    URL / file / service → MapLibre source (+ capabilities parsing)
+    raster/      what GeoZarr and COG share: projection, tile drawing, cache
     geozarr/     the GeoZarr reader and its geozarr:// protocol (also built on its own)
+    cog/         the COG reader and its cog:// protocol (also built on its own)
   features/
     home/        home page: new map, draft, open, examples
     docs/        the documentation page (#/docs) and its checked examples
@@ -319,16 +326,18 @@ Label glyphs and the vector-tiles example come from the
   (`ows.terrestris.de`), with data © OpenStreetMap contributors.
 - `geozarr-sentinel-2.json` reads a scene of the [EOPF Explorer](https://explorer.eopf.copernicus.eu/)
   catalogue: contains modified Copernicus Sentinel data 2026.
+- `cog-sentinel-2.json` reads an image of [Earth Search](https://earth-search.aws.element84.com/v1),
+  by Element 84, on AWS: contains modified Copernicus Sentinel data 2026.
 - The cities in `world-cities.json` and `deck-overlays.json` are hand-written sample data.
 
 ### Open-source libraries
 
 Texugo Map Creator is built on open-source software, including:
 
-- MapLibre GL JS and PMTiles (BSD-3-Clause);
+- MapLibre GL JS, PMTiles and geotiff-geokeys-to-proj4 (BSD-3-Clause);
 - the MapLibre style spec (ISC);
 - deck.gl, React, Radix UI, Tailwind CSS, Phosphor Icons, Zustand, zundo, TanStack
-  Query, dnd kit, i18next, zarrita, proj4js, zod, Vite and Vitest (MIT).
+  Query, dnd kit, i18next, zarrita, geotiff.js, proj4js, zod, Vite and Vitest (MIT).
 
 Each package keeps its own license, which `npm install` places in
 `node_modules/<package>/LICENSE`.
