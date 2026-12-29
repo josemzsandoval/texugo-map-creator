@@ -36,17 +36,18 @@ store (zustand + zundo)          the working document: a MapLibre style whose
 
 Every source describes itself in the style, so another viewer needs nothing more:
 
-| Added as           | Style source                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| GeoJSON URL / file | `geojson` with a URL / inline data                                                 |
-| OGC API Features   | `geojson`, data = `…/items?f=json&limit=N`                                         |
-| WFS                | `geojson`, data = WFS 1.1.0 GetFeature, `outputFormat=application/json`, EPSG:4326 |
-| PMTiles            | `vector` / `raster`, `url: pmtiles://…` (protocol registered in `MapCanvas`)       |
-| TileJSON           | `vector` / `raster`, `url`                                                         |
-| XYZ                | `vector` / `raster`, `tiles`                                                       |
-| GeoZarr            | `raster`, `tiles: [geozarr://tile/{z}/{x}/{y}?…]` (see below)                      |
-| GeoTIFF / COG      | `raster`, `tiles: [cog://tile/{z}/{x}/{y}?…]` (see below)                          |
-| WMS                | `raster`, `tiles: [GetMap … BBOX={bbox-epsg-3857}]`                                |
+| Added as                 | Style source                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| GeoJSON URL / file       | `geojson` with a URL / inline data                                                 |
+| CSV, shapefile, KML, GPX | `geojson` with inline data (see below)                                             |
+| OGC API Features         | `geojson`, data = `…/items?f=json&limit=N`                                         |
+| WFS                      | `geojson`, data = WFS 1.1.0 GetFeature, `outputFormat=application/json`, EPSG:4326 |
+| PMTiles                  | `vector` / `raster`, `url: pmtiles://…` (protocol registered in `MapCanvas`)       |
+| TileJSON                 | `vector` / `raster`, `url`                                                         |
+| XYZ                      | `vector` / `raster`, `tiles`                                                       |
+| GeoZarr                  | `raster`, `tiles: [geozarr://tile/{z}/{x}/{y}?…]` (see below)                      |
+| GeoTIFF / COG            | `raster`, `tiles: [cog://tile/{z}/{x}/{y}?…]` (see below)                          |
+| WMS                      | `raster`, `tiles: [GetMap … BBOX={bbox-epsg-3857}]`                                |
 
 How each source was added is kept in `metadata.texugo_map_creator.sources[id]`. The editors
 use it to pick their panels.
@@ -56,6 +57,24 @@ Fields, class breaks, categories and filter counts come from `data/features.ts`:
 - GeoJSON sources: every feature. URLs are fetched once and cached.
 - Vector tiles: `querySourceFeatures` on the tiles loaded now. The TileJSON or PMTiles
   `vector_layers` add the field names.
+
+## Vector files
+
+`src/sources/vector/` converts CSV, zipped shapefiles, KML / KMZ and GPX to GeoJSON in the
+browser. Each reader loads when it is needed. The result is an ordinary inline GeoJSON source of
+kind `geojson-file`, with the first format in `params.format` and the address, if any, in `url`.
+
+- **What a file is** comes from its content, not its name. For a URL, the address only decides
+  between a GeoJSON link and a converted copy.
+- **`finish`** (`index.ts`) is common to all: it leaves out records without a valid position,
+  rounds coordinates to 7 decimals and checks the size (5 MB) of the converted data.
+- **Questions** only the user can answer (position columns, which layer of a zip) are thrown as
+  `QuestionError`; the form asks and tries again.
+- **Columns** become numbers only when all their values are numbers. Codes such as `08001` stay text.
+- **Shapefiles:** shpjs reads only the shapes. Its table reader misreads tables with a longer header,
+  so `dbf.ts` does that, and its reprojection fails silently, so it is done here with proj4.
+- **Datums:** `SHIFTS` (`shapefile.ts`) holds those that proj4 lacks or has wrong, checked with GDAL to
+  within 16 m. For other older datums the app shows a notice.
 
 ## Rasters read from a URL
 
@@ -129,6 +148,8 @@ Chrome on Windows and check the hexagons and arc colours.
 ## Gaps and next steps
 
 - OGC API and WFS load once, up to the limit. There is no paging by viewport.
+- Converted files are limited to 5 MB of GeoJSON. FlatGeobuf or GeoParquet would allow more, read by
+  parts from a URL. CSV can't hold projected coordinates or WKT geometries, and KML styles are not used.
 - deck.gl layers read GeoJSON only. MVT and PMTiles sources are MapLibre-only.
 - GeoZarr: no pixel values on click, no labels for positions along other dimensions (time,
   band), and no Zarr version 2 or plain CF Zarr.

@@ -1,5 +1,5 @@
 /**
- * Add data to the map: GeoJSON (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
+ * Add data to the map: GeoJSON, CSV, shapefiles, KML and GPX (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
  * raster tiles, WMS, GeoZarr and GeoTIFF / COG, OGC API Features and WFS.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -21,7 +21,6 @@ import type { AddableSource } from '@/features/composer/styleModel';
 import { selectClass } from '@/features/composer/SymbologyEditor';
 import {
   DEFAULT_FEATURE_LIMIT,
-  geojsonFromFile,
   geojsonFromUrl,
   ogcCollections,
   ogcSource,
@@ -45,7 +44,11 @@ import {
 import { getOverviewThreshold, setOverviewThreshold } from '@/sources/overview';
 import { isRasterFormat, type RasterFormat } from '@/sources/raster/formats';
 import type { RasterDataset } from '@/sources/raster/model';
+import { vectorFromFile, vectorFromUrl, type VectorResult } from '@/sources/vector';
+import { formatOfUrl } from '@/sources/vector/formats';
+import { QuestionError, type Answers, type Question } from '@/sources/vector/model';
 
+import { announceImport } from './announceImport';
 import { announceOverview } from './announceOverview';
 import { addAsDeckLayer } from './deckFallback';
 import { LargeFileAlert } from './LargeFile';
@@ -63,6 +66,8 @@ function useAdder(onDone: () => void) {
   const run = async (
     build: () => Promise<AddableSource> | AddableSource,
     after?: (added: AddableSource) => void,
+    /** True when the error was dealt with: it isn't shown. */
+    handled?: (e: unknown) => boolean,
   ) => {
     setBusy(true);
     setError(null);
@@ -72,7 +77,7 @@ function useAdder(onDone: () => void) {
       onDone();
       after?.(added);
     } catch (e) {
-      setError(errorText(e));
+      if (!handled?.(e)) setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -101,13 +106,74 @@ function Form({
   );
 }
 
-function GeoJsonTab({ onDone }: { onDone: () => void }) {
+/** What only the user can tell about a file: its position columns, or which layer to add. */
+function QuestionFields({
+  question,
+  answers,
+  onChange,
+}: {
+  question: Question;
+  answers: Answers;
+  onChange: (a: Answers) => void;
+}) {
   const { t } = useTranslation();
-  const { busy, error, run } = useAdder(onDone);
+  const select = (key: keyof Answers, label: string, options: string[]) => (
+    <Field id={`vf-${key}`} label={label}>
+      <select
+        id={`vf-${key}`}
+        className={selectClass}
+        required
+        value={answers[key] ?? ''}
+        onChange={(e) => onChange({ ...answers, [key]: e.target.value })}
+      >
+        <option value="" disabled>
+          {t('Choose…')}
+        </option>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+  if (question.kind === 'layer') {
+    return (
+      <>
+        <Alert tone="info">{t('This file has several layers. Add them one at a time.')}</Alert>
+        {select('layer', t('Layer'), question.layers)}
+      </>
+    );
+  }
+  return (
+    <>
+      <Alert tone="info">
+        {t('Which columns hold the position? It must be in degrees of longitude and latitude.')}
+      </Alert>
+      {select('lon', t('Longitude (x)'), question.columns)}
+      {select('lat', t('Latitude (y)'), question.columns)}
+    </>
+  );
+}
+
+type UrlFormat = 'auto' | 'geojson' | 'convert';
+
+function VectorFileTab({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
+  const { busy, error, setError, run } = useAdder(onDone);
   const [mode, setMode] = useState<'url' | 'file'>('url');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [format, setFormat] = useState<UrlFormat>('auto');
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [answers, setAnswers] = useState<Answers>({});
+  /** A URL whose data is converted and copied into the map; GeoJSON stays a link. */
+  const convert =
+    mode === 'url' &&
+    (format === 'auto' ? !['geojson', null].includes(formatOfUrl(url)) : format === 'convert');
+  const answered =
+    !question || (question.kind === 'layer' ? !!answers.layer : !!answers.lon && !!answers.lat);
   // Kept as typed; parsed when loading (so the field can be cleared and retyped).
   const [threshold, setThreshold] = useState(() => String(getOverviewThreshold()));
   const [probing, setProbing] = useState(false);
@@ -119,27 +185,50 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
     setLargeSize(null);
     setTooMany(null);
   };
+  /** Another file or address: what was asked or said about the last one is void. */
+  const changed = () => {
+    reset();
+    setQuestion(null);
+    setAnswers({});
+    setError(null);
+  };
 
   const load = () => {
     reset();
     const n = Math.round(Number(threshold));
     const overviewThreshold = Number.isFinite(n) && n >= 1 ? n : getOverviewThreshold();
     const opts = { overviewThreshold };
-    if (mode === 'url') setOverviewThreshold(overviewThreshold);
+    if (mode === 'file' || convert) {
+      let done: VectorResult | null = null;
+      void run(
+        async () => {
+          done = await (mode === 'file'
+            ? vectorFromFile(file as File, answers)
+            : vectorFromUrl(url, title, answers));
+          return done.added;
+        },
+        () => done && announceImport(done),
+        (e) => {
+          if (!(e instanceof QuestionError)) return false;
+          setQuestion(e.question);
+          return true;
+        },
+      );
+      return;
+    }
+    setOverviewThreshold(overviewThreshold);
     void run(
       () =>
-        mode === 'url'
-          ? geojsonFromUrl(url, title, opts).catch((e: unknown) => {
-              if (e instanceof TooManyFeaturesError) setTooMany(e);
-              throw e;
-            })
-          : geojsonFromFile(file as File, opts),
+        geojsonFromUrl(url, title, opts).catch((e: unknown) => {
+          if (e instanceof TooManyFeaturesError) setTooMany(e);
+          throw e;
+        }),
       (added) => announceOverview(added.info),
     );
   };
 
   const submit = async () => {
-    if (mode !== 'url') return load();
+    if (mode !== 'url' || convert) return load();
     let href: string;
     try {
       href = new URL(url.trim(), location.href).href;
@@ -159,20 +248,28 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
         value={mode}
         onChange={(m) => {
           setMode(m);
-          reset();
+          changed();
         }}
         options={[
           { value: 'url', label: t('From a URL') },
           { value: 'file', label: t('From a file') },
         ]}
-        label={t('GeoJSON from')}
+        label={t('Data from')}
       />
       {mode === 'url' ? (
         <>
           <Field
             id="gj-url"
-            label={t('GeoJSON URL')}
-            hint={t('The server must allow cross-origin requests (CORS).')}
+            label={t('File address')}
+            hint={
+              convert
+                ? t(
+                    'CSV, zipped shapefile, KML / KMZ or GPX. A copy is kept in the map (up to 5 MB as GeoJSON): later changes to the file do not reach it. The server must allow cross-origin requests (CORS).',
+                  )
+                : t(
+                    'GeoJSON, CSV, zipped shapefile, KML / KMZ or GPX. The server must allow cross-origin requests (CORS).',
+                  )
+            }
           >
             <Input
               id="gj-url"
@@ -182,47 +279,68 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
-                reset();
+                changed();
               }}
             />
+          </Field>
+          <Field id="gj-format" label={t('Format')}>
+            <select
+              id="gj-format"
+              className={selectClass}
+              value={format}
+              onChange={(e) => {
+                setFormat(e.target.value as UrlFormat);
+                changed();
+              }}
+            >
+              <option value="auto">{t('Automatic (from the address)')}</option>
+              <option value="geojson">GeoJSON</option>
+              <option value="convert">{t('CSV, shapefile, KML or GPX')}</option>
+            </select>
           </Field>
           <Field id="gj-title" label={t('Title (optional)')}>
             <Input id="gj-title" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          <Field
-            id="gj-threshold"
-            label={t('Large dataset threshold (features)')}
-            hint={t(
-              'Datasets with at least this many features are drawn from a closer zoom level; further out the map shows their extent.',
-            )}
-          >
-            <Input
+          {!convert && (
+            <Field
               id="gj-threshold"
-              type="number"
-              min={1}
-              step={1}
-              required
-              value={threshold}
-              onChange={(e) => setThreshold(e.target.value)}
-            />
-          </Field>
+              label={t('Large dataset threshold (features)')}
+              hint={t(
+                'Datasets with at least this many features are drawn from a closer zoom level; further out the map shows their extent.',
+              )}
+            >
+              <Input
+                id="gj-threshold"
+                type="number"
+                min={1}
+                step={1}
+                required
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value)}
+              />
+            </Field>
+          )}
         </>
       ) : (
         <Field
           id="gj-file"
-          label={t('GeoJSON file')}
+          label={t('File')}
           hint={t(
-            'The data is embedded in the map file (up to 5 MB). Host larger files and add them by URL.',
+            'GeoJSON, CSV, zipped shapefile, KML / KMZ or GPX. The data is embedded in the map (up to 5 MB as GeoJSON). For more, host it as GeoJSON or PMTiles and add it by URL.',
           )}
         >
           <Input
             id="gj-file"
             type="file"
-            accept=".json,.geojson,application/geo+json,application/json"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            accept=".json,.geojson,.csv,.tsv,.txt,.zip,.kml,.kmz,.gpx,application/geo+json,application/json"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              changed();
+            }}
           />
         </Field>
       )}
+      {question && <QuestionFields question={question} answers={answers} onChange={setAnswers} />}
       {tooMany ? (
         <Alert tone="warning" title={t('Too many records')}>
           <p>{tooMany.message}</p>
@@ -248,7 +366,7 @@ function GeoJsonTab({ onDone }: { onDone: () => void }) {
         <Button
           type="submit"
           loading={busy || probing}
-          disabled={mode === 'url' ? !url.trim() : !file}
+          disabled={(mode === 'url' ? !url.trim() : !file) || !answered}
         >
           {t('Add layer')}
         </Button>
@@ -821,13 +939,13 @@ export function AddLayerDialog({
       >
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="mb-4 flex-wrap">
-            <TabsTrigger value="geojson">GeoJSON</TabsTrigger>
+            <TabsTrigger value="geojson">{t('Vector files')}</TabsTrigger>
             <TabsTrigger value="vector">{t('Vector tiles')}</TabsTrigger>
             <TabsTrigger value="raster">{t('Raster / WMS')}</TabsTrigger>
             <TabsTrigger value="features">{t('OGC API / WFS')}</TabsTrigger>
           </TabsList>
           <TabsContent value="geojson">
-            <GeoJsonTab onDone={done} />
+            <VectorFileTab onDone={done} />
           </TabsContent>
           <TabsContent value="vector">
             <VectorTab onDone={done} />

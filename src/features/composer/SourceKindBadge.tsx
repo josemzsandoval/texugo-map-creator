@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next';
 
 import { Badge } from '@/components/ui/Badge';
-import type { SourceKind } from '@/document/meta';
+import type { SourceInfo, SourceKind } from '@/document/meta';
 import { tKey } from '@/i18n';
+import { isVectorFormat, VECTOR_FORMATS } from '@/sources/vector/formats';
 
 const LABELS: Record<SourceKind, string> = {
   'geojson-url': 'GeoJSON',
@@ -33,7 +34,11 @@ const TONES: Record<SourceKind, 'neutral' | 'green' | 'blue' | 'amber'> = {
 };
 
 /** How a source was added (GeoJSON, PMTiles, WMS…). */
-export function SourceKindBadge({ kind }: { kind: SourceKind }) {
+export function SourceKindBadge({ info }: { info: SourceInfo }) {
   const { t } = useTranslation();
-  return <Badge tone={TONES[kind] ?? 'neutral'}>{t(LABELS[kind] ?? kind)}</Badge>;
+  const { kind, params } = info;
+  // Converted files: the format they had.
+  const format = kind === 'geojson-file' && params?.format;
+  const label = isVectorFormat(format) ? VECTOR_FORMATS[format] : t(LABELS[kind] ?? kind);
+  return <Badge tone={TONES[kind] ?? 'neutral'}>{label}</Badge>;
 }

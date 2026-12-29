@@ -328,7 +328,7 @@ export function DocsPage() {
               </li>
               <li>
                 {rt(
-                  'Press {{add}} to add data: GeoJSON files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
+                  'Press {{add}} to add data: GeoJSON, CSV, shapefile, KML and GPX files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
                   { add: b(t('Add layer')) },
                 )}{' '}
                 {rt(
@@ -337,6 +337,9 @@ export function DocsPage() {
                     size: '4096 × 4096',
                     command: <C>gdal_translate input.tif output.tif -of COG</C>,
                   },
+                )}{' '}
+                {t(
+                  'CSV needs longitude and latitude columns in degrees, and a shapefile must be zipped. These files are converted to GeoJSON and kept inside the map (up to 5 MB).',
                 )}
               </li>
               <li>
