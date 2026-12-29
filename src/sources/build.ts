@@ -18,6 +18,7 @@ import i18n from '@/i18n';
 import type { GeoCollection } from '@/map/types';
 import { DEFAULT_RASTER_RAMP, getRamp } from '@/symbology/ramps';
 
+import { SourceError } from './error';
 import { extentOf, geometryKinds, layersFor } from './geojson';
 import { DEFAULT_OVERVIEW_THRESHOLD, overviewZoom } from './overview';
 import { RasterError } from './raster/error';
@@ -26,7 +27,7 @@ import type { RasterDataset, RasterSpec, Variable } from './raster/model';
 
 type Extent = [number, number, number, number];
 
-export class SourceError extends Error {}
+export { SourceError };
 
 /**
  * MapLibre layers can't draw GeoJSON with more features than this: the browser
@@ -235,6 +236,16 @@ export async function geojsonFromUrl(
  */
 export const MAX_INLINE_BYTES = 5 * 1024 * 1024;
 
+/** A source whose data is kept inside the map. */
+export function inlineSource(
+  fc: GeoCollection,
+  about: SourceInfo,
+  opts: GeoJsonOptions = {},
+): AddableSource {
+  const { info, layers } = geojsonParts(fc, about, opts);
+  return geojsonSource(newId('src'), fc, info, layers);
+}
+
 export async function geojsonFromFile(
   file: File,
   opts: GeoJsonOptions = {},
@@ -253,12 +264,11 @@ export async function geojsonFromFile(
     throw new SourceError(i18n.t('The file is not valid JSON.'));
   }
   if (!fc.features.length) throw new SourceError(i18n.t('The file has no GeoJSON features.'));
-  const { info, layers } = geojsonParts(
+  return inlineSource(
     fc,
     { kind: 'geojson-file', title: file.name.replace(/\.(geo)?json$/i, '') },
     opts,
   );
-  return geojsonSource(newId('src'), fc, info, layers);
 }
 
 // --- vector and raster tiles -------------------------------------------------------------

@@ -103,7 +103,7 @@ export function LayerSidePanel({
         <div className="min-w-0 flex-1 space-y-1">
           <TitleField key={title} sourceId={sourceId} title={title} />
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            {info && <SourceKindBadge kind={info.kind} />}
+            {info && <SourceKindBadge info={info} />}
             {innerLayer && <span>{t('Inner layer {{inner}}', { inner: innerLayer })}</span>}
             <span className="font-mono">{styleLayer.id}</span>
           </div>

@@ -71,6 +71,13 @@ You need Node 20 or later.
 - **Data sources.** Your browser reads every source directly, so each service must
   allow cross-origin requests (CORS).
   - GeoJSON from a URL, or a local file embedded in the document (up to 5 MB). URL datasets above a configurable feature count (500,000 by default) start at a closer zoom level, and the map shows their extent until then. Above 1,000,000 features (more than MapLibre layers can draw in a browser) the app offers to draw the data with deck.gl instead.
+  - CSV (or tab-separated), zipped shapefiles, KML / KMZ and GPX, from a local file or a URL.
+    The browser converts them to GeoJSON, which is embedded in the map: up to 5 MB once
+    converted. Data from a URL is a copy, so later changes there do not reach the map.
+    - CSV needs a longitude and a latitude column, in degrees. The app finds them by name or
+      asks for them. Commas, semicolons, tabs and decimal commas are understood.
+    - Shapefiles are reprojected from the system in their `.prj`. Some older national datums
+      are not known exactly, and the app says so when it adds one.
   - Vector tiles: PMTiles (`pmtiles://`), TileJSON, or an XYZ template with source-layer names.
   - Raster tiles: an XYZ template, or WMS. The app reads the WMS GetCapabilities and
     builds a GetMap tile URL with `{bbox-epsg-3857}`. You can choose a style for each
@@ -247,6 +254,7 @@ src/
   deck/       deck.gl layer catalogue, accessor compiler, spec → layer registry
   data/       features of a source, field inference, class breaks / categories
   sources/    URL / file / service → MapLibre source (+ capabilities parsing)
+    vector/      CSV, shapefile, KML and GPX → GeoJSON
     raster/      what GeoZarr and COG share: projection, tile drawing, cache
     geozarr/     the GeoZarr reader and its geozarr:// protocol (also built on its own)
     cog/         the COG reader and its cog:// protocol (also built on its own)
@@ -339,9 +347,11 @@ Label glyphs and the vector-tiles example come from the
 Texugo Map Creator is built on open-source software, including:
 
 - MapLibre GL JS, PMTiles and geotiff-geokeys-to-proj4 (BSD-3-Clause);
+- togeojson (BSD-2-Clause);
 - the MapLibre style spec (ISC);
 - deck.gl, React, Radix UI, Tailwind CSS, Phosphor Icons, Zustand, zundo, TanStack
-  Query, dnd kit, i18next, zarrita, geotiff.js, proj4js, zod, Vite and Vitest (MIT).
+  Query, dnd kit, i18next, zarrita, geotiff.js, proj4js, shpjs, Papa Parse,
+  fflate, zod, Vite and Vitest (MIT).
 
 Each package keeps its own license, which `npm install` places in
 `node_modules/<package>/LICENSE`.
