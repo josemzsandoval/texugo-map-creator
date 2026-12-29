@@ -26,6 +26,7 @@ import {
 import { Input } from '@/components/ui/Input';
 import { Toaster } from '@/components/ui/Toaster';
 import { toast } from '@/components/ui/toastStore';
+import { VersionLink } from '@/components/VersionLink';
 import { deckLayersOf, mapMetaOf, SCHEMA_URL } from '@/document/meta';
 import { AddLayerDialog } from '@/features/add-layer/AddLayerDialog';
 import { DeckLayerEditor } from '@/features/deck-editor/DeckLayerEditor';
@@ -165,6 +166,7 @@ export function ComposerPage() {
             <img src="./logo.png" alt="" aria-hidden className="h-8 w-8" />
             <span className="hidden font-semibold text-white sm:inline">Texugo Map Creator</span>
           </a>
+          <VersionLink className="hidden sm:inline rounded text-xs text-admin-nav-muted hover:text-white" />
           <Input
             aria-label={t('Map title')}
             value={title}

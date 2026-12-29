@@ -81,6 +81,21 @@ describe('documentation page', () => {
     expect(text).not.toContain('\u0000');
   });
 
+  it('shows the release version, linked to its notes', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const { version } = JSON.parse(
+      readFileSync(resolve(__dirname, '../../../package.json'), 'utf8'),
+    ) as { version: string };
+    render(<DocsPage />);
+    const link = screen.getByTestId('app-version');
+    expect(link).toHaveTextContent(`v${version}`);
+    expect(link).toHaveAttribute(
+      'href',
+      `https://github.com/josemzsandoval/texugo-map-creator/releases/tag/v${version}`,
+    );
+  });
+
   it('lists the example data with its source', () => {
     render(<DocsPage />);
     expect(
