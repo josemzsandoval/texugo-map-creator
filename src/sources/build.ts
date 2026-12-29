@@ -4,7 +4,8 @@
  *
  * Every source is self-describing in the exported style: GeoJSON by URL or inline,
  * OGC API Features and WFS as GeoJSON request URLs, tiles by template or TileJSON,
- * PMTiles through the `pmtiles://` protocol, GeoZarr and COG through `geozarr://` and
+ * PMTiles through the `pmtiles://` protocol, FlatGeobuf through `flatgeobuf://` tiles
+ * (src/sources/flatgeobuf), GeoZarr and COG through `geozarr://` and
  * `cog://` tiles (src/sources/raster), WMS as a GetMap tile template.
  * All requests come from the browser, so services must allow cross-origin use (CORS).
  */
@@ -19,8 +20,9 @@ import type { GeoCollection } from '@/map/types';
 import { DEFAULT_RASTER_RAMP, getRamp } from '@/symbology/ramps';
 
 import { SourceError } from './error';
+import { flatgeobufTiles, SOURCE_LAYER } from './flatgeobuf/url';
 import { extentOf, geometryKinds, layersFor } from './geojson';
-import { DEFAULT_OVERVIEW_THRESHOLD, overviewZoom } from './overview';
+import { DEFAULT_OVERVIEW_THRESHOLD, extentCenter, overviewZoom } from './overview';
 import { RasterError } from './raster/error';
 import { openRaster, rasterTiles, type RasterFormat } from './raster/formats';
 import type { RasterDataset, RasterSpec, Variable } from './raster/model';
@@ -437,9 +439,9 @@ export async function pmtilesSource(url: string, title?: string): Promise<Addabl
   };
 }
 
-// --- Rasters read from a URL (GeoZarr, COG) ----------------------------------------------
+// --- Files read by parts (FlatGeobuf, GeoZarr, COG) --------------------------------------
 
-/** Run something that reads raster data, with errors worded for the user. */
+/** Run something that reads a remote file, with errors worded for the user. */
 async function reading<T>(url: string, read: () => Promise<T>): Promise<T> {
   try {
     return await read();
@@ -449,6 +451,79 @@ async function reading<T>(url: string, read: () => Promise<T>): Promise<T> {
       `Could not read ${url}: ${e instanceof Error ? e.message : String(e)} (the server must allow cross-origin requests, including ranges).`,
     );
   }
+}
+
+/** What the attribute types of FlatGeobuf are in a vector tile; binary ones are left out. */
+const fieldType = (type: number): string | null =>
+  type === 14 ? null : type === 2 ? 'Boolean' : type > 10 ? 'String' : 'Number';
+
+const collection = (features: unknown[]) =>
+  ({ type: 'FeatureCollection', features }) as GeoCollection;
+
+/** A FlatGeobuf file by URL, drawn as vector tiles that are cut from the parts in view. */
+export async function flatgeobufSource(
+  url: string,
+  title?: string,
+): Promise<{
+  added: AddableSource;
+  skipped: 0;
+  approximate: boolean;
+  /** Where there is data: the middle of the extent can be empty. */
+  place: [number, number] | null;
+}> {
+  const href = absolute(url);
+  return reading(href, async () => {
+    const { MAX_TILE_ZOOM, dataset, minZoomOf } = await import('./flatgeobuf');
+    const ds = await dataset(href);
+    const { header, extent } = ds;
+    // 1 to 6: Point, LineString, Polygon and their Multi versions. Others: look at some.
+    const one = (['circle', 'line', 'fill'] as const)[(header.geometryType - 1) % 3];
+    const features = one && header.geometryType <= 6 ? [] : await ds.sample(40);
+    const layers = features.length ? layersFor(collection(features)) : [];
+    if (one && header.geometryType <= 6) layers.push({ type: one });
+    if (!layers.length) {
+      throw new RasterError('The file has no points, lines or polygons that can be drawn.');
+    }
+    const minzoom = await minZoomOf(ds);
+    const middle = minzoom ? extentOf(collection((await ds.sample(2)).slice(-1))) : undefined;
+    const [w, s, e, n] = extent;
+    const wide = w < -180 || e > 180;
+    const columns = (header.columns ?? []).flatMap((c) => {
+      const type = fieldType(c.type);
+      return type ? [[c.name, type]] : [];
+    });
+    return {
+      added: {
+        id: newId('src'),
+        source: {
+          type: 'vector',
+          tiles: [flatgeobufTiles(href)],
+          bounds: [wide ? -180 : w, Math.max(s, -85.0511), wide ? 180 : e, Math.min(n, 85.0511)],
+          ...(minzoom ? { minzoom } : {}),
+          maxzoom: MAX_TILE_ZOOM,
+        },
+        info: {
+          kind: 'flatgeobuf',
+          title: title?.trim() || titleFromUrl(href).replace(/\.fgb$/i, ''),
+          url: href,
+          extent,
+          feature_count: header.featuresCount,
+          inner_layers: [
+            { id: SOURCE_LAYER, fields: Object.fromEntries(columns) as Record<string, string> },
+          ],
+          ...(minzoom ? { overview: { minzoom } } : {}),
+        },
+        layers: layers.map((l) => ({
+          ...l,
+          source_layer: SOURCE_LAYER,
+          ...(minzoom ? { minzoom } : {}),
+        })),
+      },
+      skipped: 0,
+      approximate: ds.approximate,
+      place: middle ? extentCenter(middle) : null,
+    };
+  });
 }
 
 /** Open a GeoZarr store, group or array, or a COG file. */

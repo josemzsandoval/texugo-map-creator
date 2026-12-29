@@ -1,0 +1,168 @@
+{
+  "version": 8,
+  "name": "FlatGeobuf (US census)",
+  "center": [-73.97, 40.75],
+  "zoom": 12,
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors",
+      "maxzoom": 19
+    },
+    "src_blocks": {
+      "type": "vector",
+      "tiles": [
+        "flatgeobuf://tile/{z}/{x}/{y}?url=https%3A%2F%2Fflatgeobuf.septima.dk%2Fpopulation_areas.fgb"
+      ],
+      "bounds": [-179.1473, 17.8812, 179.7785, 71.3904],
+      "minzoom": 11,
+      "maxzoom": 16,
+      "attribution": "US Census Bureau, IPUMS NHGIS"
+    },
+    "src_blocks__extent": {
+      "type": "geojson",
+      "data": {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [-179.1473, 17.8812],
+              [179.7785, 17.8812],
+              [179.7785, 71.3904],
+              [-179.1473, 71.3904],
+              [-179.1473, 17.8812]
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "basemap",
+      "type": "raster",
+      "source": "basemap"
+    },
+    {
+      "id": "lyr_35f4ea62",
+      "type": "fill",
+      "source": "src_blocks",
+      "source-layer": "features",
+      "minzoom": 11,
+      "paint": {
+        "fill-color": [
+          "case",
+          ["==", ["get", "population"], null],
+          "#bdbdbd",
+          [
+            "step",
+            ["to-number", ["get", "population"]],
+            "#ffffcc",
+            1,
+            "#a1dab4",
+            100,
+            "#41b6c4",
+            400,
+            "#2c7fb8",
+            1000,
+            "#253494"
+          ]
+        ],
+        "fill-opacity": 0.4
+      },
+      "metadata": {
+        "texugo_map_creator": {
+          "layer_id": "src_blocks",
+          "source_layer": "features",
+          "renderer": {
+            "type": "graduated",
+            "field": "population",
+            "method": "quantile",
+            "classes": 5,
+            "breaks": [1, 100, 400, 1000],
+            "min": 0,
+            "max": 5000,
+            "ramp": "YlGnBu",
+            "colors": ["#ffffcc", "#a1dab4", "#41b6c4", "#2c7fb8", "#253494"],
+            "mode": "classed"
+          },
+          "filter": null,
+          "stroke": {
+            "color": "#243044",
+            "opacity": 0.6,
+            "width": 0.3
+          }
+        }
+      }
+    },
+    {
+      "source": "src_blocks",
+      "source-layer": "features",
+      "minzoom": 11,
+      "layout": {
+        "line-join": "round"
+      },
+      "id": "lyr_35f4ea62__outline",
+      "type": "line",
+      "paint": {
+        "line-color": "#243044",
+        "line-width": 0.3,
+        "line-opacity": 0.6
+      },
+      "metadata": {
+        "texugo_map_creator": {
+          "derived": true
+        }
+      }
+    },
+    {
+      "id": "src_blocks__extent",
+      "type": "fill",
+      "source": "src_blocks__extent",
+      "maxzoom": 11,
+      "paint": {
+        "fill-color": "#64748b",
+        "fill-opacity": 0.25,
+        "fill-outline-color": "#334155"
+      },
+      "metadata": {
+        "texugo_map_creator": {
+          "derived": true
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "texugo_map_creator": {
+      "schema_version": 1,
+      "title": "FlatGeobuf (US census)",
+      "sources": {
+        "src_blocks": {
+          "kind": "flatgeobuf",
+          "title": "Census blocks",
+          "url": "https://flatgeobuf.septima.dk/population_areas.fgb",
+          "extent": [-179.1473, 17.8812, 179.7785, 71.3904],
+          "feature_count": 11100579,
+          "inner_layers": [
+            {
+              "id": "features",
+              "fields": {
+                "population": "String",
+                "GISJOIN": "String"
+              }
+            }
+          ],
+          "overview": {
+            "minzoom": 11
+          }
+        }
+      },
+      "deck": [],
+      "description": "Population of 11 million US census blocks, read by parts from a 12 GB FlatGeobuf file."
+    }
+  }
+}

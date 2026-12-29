@@ -22,7 +22,10 @@ import { LiveMap } from './liveMap';
 // `pmtiles://…` sources (once per page).
 const protocol = new Protocol();
 maplibregl.addProtocol('pmtiles', protocol.tile);
-// `geozarr://…` and `cog://…` tiles: each reader loads with the first one.
+// `flatgeobuf://…`, `geozarr://…` and `cog://…` tiles: each reader loads with the first one.
+maplibregl.addProtocol('flatgeobuf', async (request, abort) =>
+  (await import('@/sources/flatgeobuf')).flatgeobufProtocol(request, abort),
+);
 maplibregl.addProtocol('geozarr', async (request, abort) =>
   (await import('@/sources/geozarr')).geozarrProtocol(request, abort),
 );

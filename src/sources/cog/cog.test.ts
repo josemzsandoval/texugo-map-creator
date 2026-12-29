@@ -6,7 +6,8 @@ import { geoKeys, makeTiff, memoryRanges, worldTags, type TiffImage } from '@/te
 
 import { crsOfGeoKeys } from './crs';
 import { openCog } from './metadata';
-import { httpRanges, PagedSource } from './source';
+import { httpRanges } from '../ranges';
+import { PagedSource } from './source';
 import { cogTiles, parseCogUrl, type CogSpec } from './url';
 
 const URL_ = 'https://data.test/image.tif';

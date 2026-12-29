@@ -1,5 +1,5 @@
 /** Small GeoTIFFs in memory (uncompressed), for the COG tests. */
-import type { ReadRange } from '@/sources/cog/source';
+import type { ReadRange } from '@/sources/ranges';
 
 const SIDE = 20037508.342789244;
 

@@ -35,6 +35,7 @@ const SOURCE_KINDS = [
   'vector-xyz',
   'tilejson',
   'pmtiles',
+  'flatgeobuf',
   'geozarr',
   'cog',
   'raster-xyz',
@@ -328,7 +329,7 @@ export function DocsPage() {
               </li>
               <li>
                 {rt(
-                  'Press {{add}} to add data: GeoJSON, CSV, shapefile, KML and GPX files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
+                  'Press {{add}} to add data: GeoJSON, CSV, shapefile, KML, GPX and FlatGeobuf files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
                   { add: b(t('Add layer')) },
                 )}{' '}
                 {rt(
@@ -340,6 +341,9 @@ export function DocsPage() {
                 )}{' '}
                 {t(
                   'CSV needs longitude and latitude columns in degrees, and a shapefile must be zipped. These files are converted to GeoJSON and kept inside the map (up to 5 MB).',
+                )}{' '}
+                {t(
+                  'For larger data, host a FlatGeobuf file and add its URL: only the parts in view are read, so it can hold many gigabytes.',
                 )}
               </li>
               <li>
@@ -691,8 +695,10 @@ export function DocsPage() {
               </li>
               <li>
                 {rt(
-                  'GeoZarr ({{gz}}) and COG ({{cog}}) sources need their protocols: JavaScript modules published with this app ({{gzFile}}, {{cogFile}}). The example imports them; you can also host copies.',
+                  'FlatGeobuf ({{fgb}}), GeoZarr ({{gz}}) and COG ({{cog}}) sources need their protocols: JavaScript modules published with this app ({{fgbFile}}, {{gzFile}}, {{cogFile}}). The example imports them; you can also host copies.',
                   {
+                    fgb: <C>flatgeobuf://…</C>,
+                    fgbFile: <C>flatgeobuf-protocol.js</C>,
                     gz: <C>geozarr://…</C>,
                     cog: <C>cog://…</C>,
                     gzFile: <C>geozarr-protocol.js</C>,
