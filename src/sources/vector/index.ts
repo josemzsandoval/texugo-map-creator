@@ -1,5 +1,5 @@
 /**
- * CSV, shapefiles, KML and GPX: read in the browser and converted to GeoJSON that is kept
+ * CSV, shapefiles, KML, GPX and local FlatGeobuf files: read in the browser and converted to GeoJSON that is kept
  * inside the map, so exported maps need nothing else to draw them. Unlike a GeoJSON URL,
  * data from an address is a copy: later changes there don't reach the map.
  */
@@ -51,6 +51,7 @@ async function parse(bytes: Uint8Array, answers: Answers): Promise<Parsed | null
       ),
     );
   }
+  if (kind === 'flatgeobuf') return (await import('./flatgeobuf')).readFlatgeobuf(bytes);
   if (kind === 'text') {
     if (/^\s*</.test(new TextDecoder().decode(bytes.subarray(0, 200)))) {
       throw new SourceError(i18n.t('This is a web page or another kind of XML, not a data file.'));
@@ -60,7 +61,7 @@ async function parse(bytes: Uint8Array, answers: Answers): Promise<Parsed | null
     if (bytes.subarray(0, 1024).includes(0) && !utf16) {
       throw new SourceError(
         i18n.t(
-          'This file format is not supported. Use GeoJSON, CSV, zipped shapefile, KML or GPX.',
+          'This file format is not supported. Use GeoJSON, CSV, zipped shapefile, KML, GPX or FlatGeobuf.',
         ),
       );
     }
@@ -110,11 +111,17 @@ export function finish(parsed: Parsed): { fc: GeoCollection; skipped: number } {
   const text = JSON.stringify({ type: 'FeatureCollection', features });
   const size = new TextEncoder().encode(text).length;
   if (size > MAX_INLINE_BYTES) {
+    const megabytes = { size: (size / 1024 / 1024).toFixed(1) };
     throw new SourceError(
-      i18n.t(
-        'As GeoJSON this data takes {{size}} MB, and a map can hold up to 5 MB of it. Convert it to PMTiles or GeoJSON, host that file and add it by URL.',
-        { size: (size / 1024 / 1024).toFixed(1) },
-      ),
+      parsed.format === 'flatgeobuf'
+        ? i18n.t(
+            'As GeoJSON this data takes {{size}} MB, and a map can hold up to 5 MB of it. Host the file and add it by URL: then only the parts in view are read.',
+            megabytes,
+          )
+        : i18n.t(
+            'As GeoJSON this data takes {{size}} MB, and a map can hold up to 5 MB of it. Convert it to FlatGeobuf, PMTiles or GeoJSON, host that file and add it by URL.',
+            megabytes,
+          ),
     );
   }
   return {
@@ -126,13 +133,13 @@ export function finish(parsed: Parsed): { fc: GeoCollection; skipped: number } {
 const tooLarge = () =>
   new SourceError(
     i18n.t(
-      'The file is larger than {{max}} MB. Convert it to PMTiles, host that file and add it as vector tiles.',
+      'The file is larger than {{max}} MB. Convert it to FlatGeobuf or PMTiles, host that file and add it by URL.',
       { max: MAX_FILE_BYTES / 1024 / 1024 },
     ),
   );
 
 const withoutExtension = (name: string) =>
-  name.replace(/\.(csv|tsv|txt|zip|kml|kmz|gpx|(geo)?json)$/i, '');
+  name.replace(/\.(csv|tsv|txt|zip|kml|kmz|gpx|fgb|(geo)?json)$/i, '');
 
 function result(parsed: Parsed, title: string, url?: string): VectorResult {
   const { fc, skipped } = finish(parsed);

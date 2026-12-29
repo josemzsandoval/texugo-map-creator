@@ -11,6 +11,7 @@
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
 
+import { parseFlatgeobufUrl } from '@/sources/flatgeobuf/url';
 import { rasterSpecOf } from '@/sources/raster/formats';
 
 import { decompileStyle } from './compile';
@@ -26,13 +27,20 @@ export interface ValidationResult {
 
 const ADOPTABLE = new Set(['circle', 'line', 'fill', 'raster']);
 
+/** The FlatGeobuf file that a source reads, if it is one of those. */
+function flatgeobufOf(src: SourceSpecification | undefined): string | null {
+  return src?.type === 'vector' ? parseFlatgeobufUrl(src.tiles?.[0]) : null;
+}
+
 function kindOf(src: SourceSpecification): SourceKind | null {
   if (src.type === 'geojson') {
     return typeof (src as { data?: unknown }).data === 'string' ? 'geojson-url' : 'geojson-file';
   }
   const url = (src as { url?: string }).url;
-  if (src.type === 'vector')
+  if (src.type === 'vector') {
+    if (flatgeobufOf(src)) return 'flatgeobuf';
     return url?.startsWith('pmtiles://') ? 'pmtiles' : url ? 'tilejson' : 'vector-xyz';
+  }
   if (src.type === 'raster') {
     const tiles = (src as { tiles?: string[] }).tiles ?? [];
     if (url?.startsWith('pmtiles://')) return 'pmtiles';
@@ -68,11 +76,11 @@ export function adoptStyle(style: StyleSpecification): {
     const kind = spec ? kindOf(spec) : null;
     if (!kind) return l;
     const sourceLayer = (l as { 'source-layer'?: string })['source-layer'];
-    const drawn = rasterSpecOf(spec);
+    const file = rasterSpecOf(spec)?.spec.url ?? flatgeobufOf(spec);
     sources[src] ??= {
       kind,
       title: src,
-      ...(drawn ? { url: drawn.spec.url } : {}),
+      ...(file ? { url: file } : {}),
       ...(typeof (spec as { url?: string }).url === 'string'
         ? { url: (spec as { url: string }).url }
         : {}),

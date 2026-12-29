@@ -1,5 +1,5 @@
 /**
- * Add data to the map: GeoJSON, CSV, shapefiles, KML and GPX (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
+ * Add data to the map: GeoJSON, CSV, shapefiles, KML, GPX and FlatGeobuf (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
  * raster tiles, WMS, GeoZarr and GeoTIFF / COG, OGC API Features and WFS.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -21,6 +21,7 @@ import type { AddableSource } from '@/features/composer/styleModel';
 import { selectClass } from '@/features/composer/SymbologyEditor';
 import {
   DEFAULT_FEATURE_LIMIT,
+  flatgeobufSource,
   geojsonFromUrl,
   ogcCollections,
   ogcSource,
@@ -156,7 +157,7 @@ function QuestionFields({
   );
 }
 
-type UrlFormat = 'auto' | 'geojson' | 'convert';
+type UrlFormat = 'auto' | 'geojson' | 'flatgeobuf' | 'convert';
 
 function VectorFileTab({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
@@ -168,10 +169,15 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
   const [format, setFormat] = useState<UrlFormat>('auto');
   const [question, setQuestion] = useState<Question | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
-  /** A URL whose data is converted and copied into the map; GeoJSON stays a link. */
-  const convert =
-    mode === 'url' &&
-    (format === 'auto' ? !['geojson', null].includes(formatOfUrl(url)) : format === 'convert');
+  /**
+   * How a URL is read: GeoJSON stays a link, FlatGeobuf is read by parts, and other formats
+   * are converted and copied into the map.
+   */
+  const guess = formatOfUrl(url) ?? 'geojson';
+  const reads =
+    format !== 'auto' ? format : guess === 'geojson' || guess === 'flatgeobuf' ? guess : 'convert';
+  const convert = mode === 'url' && reads === 'convert';
+  const byParts = mode === 'url' && reads === 'flatgeobuf';
   const answered =
     !question || (question.kind === 'layer' ? !!answers.layer : !!answers.lon && !!answers.lat);
   // Kept as typed; parsed when loading (so the field can be cleared and retyped).
@@ -198,16 +204,21 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
     const n = Math.round(Number(threshold));
     const overviewThreshold = Number.isFinite(n) && n >= 1 ? n : getOverviewThreshold();
     const opts = { overviewThreshold };
-    if (mode === 'file' || convert) {
-      let done: VectorResult | null = null;
+    if (mode === 'file' || convert || byParts) {
+      let done: (VectorResult & { place?: [number, number] | null }) | null = null;
       void run(
         async () => {
           done = await (mode === 'file'
             ? vectorFromFile(file as File, answers)
-            : vectorFromUrl(url, title, answers));
+            : byParts
+              ? flatgeobufSource(url, title)
+              : vectorFromUrl(url, title, answers));
           return done.added;
         },
-        () => done && announceImport(done),
+        (added) => {
+          if (done) announceImport(done);
+          if (byParts) announceOverview(added.info, null, done?.place);
+        },
         (e) => {
           if (!(e instanceof QuestionError)) return false;
           setQuestion(e.question);
@@ -228,7 +239,7 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
   };
 
   const submit = async () => {
-    if (mode !== 'url' || convert) return load();
+    if (mode !== 'url' || convert || byParts) return load();
     let href: string;
     try {
       href = new URL(url.trim(), location.href).href;
@@ -266,9 +277,13 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
                 ? t(
                     'CSV, zipped shapefile, KML / KMZ or GPX. A copy is kept in the map (up to 5 MB as GeoJSON): later changes to the file do not reach it. The server must allow cross-origin requests (CORS).',
                   )
-                : t(
-                    'GeoJSON, CSV, zipped shapefile, KML / KMZ or GPX. The server must allow cross-origin requests (CORS).',
-                  )
+                : byParts
+                  ? t(
+                      'FlatGeobuf. Only the parts in view are read, so the file can be very large. It needs a spatial index, and the server must allow cross-origin range requests.',
+                    )
+                  : t(
+                      'GeoJSON, CSV, zipped shapefile, KML / KMZ, GPX or FlatGeobuf. The server must allow cross-origin requests (CORS).',
+                    )
             }
           >
             <Input
@@ -295,13 +310,14 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
             >
               <option value="auto">{t('Automatic (from the address)')}</option>
               <option value="geojson">GeoJSON</option>
+              <option value="flatgeobuf">FlatGeobuf</option>
               <option value="convert">{t('CSV, shapefile, KML or GPX')}</option>
             </select>
           </Field>
           <Field id="gj-title" label={t('Title (optional)')}>
             <Input id="gj-title" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
-          {!convert && (
+          {reads === 'geojson' && (
             <Field
               id="gj-threshold"
               label={t('Large dataset threshold (features)')}
@@ -326,13 +342,13 @@ function VectorFileTab({ onDone }: { onDone: () => void }) {
           id="gj-file"
           label={t('File')}
           hint={t(
-            'GeoJSON, CSV, zipped shapefile, KML / KMZ or GPX. The data is embedded in the map (up to 5 MB as GeoJSON). For more, host it as GeoJSON or PMTiles and add it by URL.',
+            'GeoJSON, CSV, zipped shapefile, KML / KMZ, GPX or FlatGeobuf. The data is embedded in the map (up to 5 MB as GeoJSON). For more, host it as FlatGeobuf, GeoJSON or PMTiles and add it by URL.',
           )}
         >
           <Input
             id="gj-file"
             type="file"
-            accept=".json,.geojson,.csv,.tsv,.txt,.zip,.kml,.kmz,.gpx,application/geo+json,application/json"
+            accept=".json,.geojson,.csv,.tsv,.txt,.zip,.kml,.kmz,.gpx,.fgb,application/geo+json,application/json"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               changed();

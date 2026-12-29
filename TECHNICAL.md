@@ -40,6 +40,8 @@ Every source describes itself in the style, so another viewer needs nothing more
 | ------------------------ | ---------------------------------------------------------------------------------- |
 | GeoJSON URL / file       | `geojson` with a URL / inline data                                                 |
 | CSV, shapefile, KML, GPX | `geojson` with inline data (see below)                                             |
+| FlatGeobuf URL           | `vector`, `tiles: [flatgeobuf://tile/{z}/{x}/{y}?url=…]` (see below)               |
+| FlatGeobuf file          | `geojson` with inline data (see below)                                             |
 | OGC API Features         | `geojson`, data = `…/items?f=json&limit=N`                                         |
 | WFS                      | `geojson`, data = WFS 1.1.0 GetFeature, `outputFormat=application/json`, EPSG:4326 |
 | PMTiles                  | `vector` / `raster`, `url: pmtiles://…` (protocol registered in `MapCanvas`)       |
@@ -56,12 +58,12 @@ Fields, class breaks, categories and filter counts come from `data/features.ts`:
 
 - GeoJSON sources: every feature. URLs are fetched once and cached.
 - Vector tiles: `querySourceFeatures` on the tiles loaded now. The TileJSON or PMTiles
-  `vector_layers` add the field names.
+  `vector_layers`, or the columns of a FlatGeobuf file, add the field names.
 
 ## Vector files
 
-`src/sources/vector/` converts CSV, zipped shapefiles, KML / KMZ and GPX to GeoJSON in the
-browser. Each reader loads when it is needed. The result is an ordinary inline GeoJSON source of
+`src/sources/vector/` converts CSV, zipped shapefiles, KML / KMZ, GPX and local FlatGeobuf files
+to GeoJSON in the browser. Each reader loads when it is needed. The result is an ordinary inline GeoJSON source of
 kind `geojson-file`, with the first format in `params.format` and the address, if any, in `url`.
 
 - **What a file is** comes from its content, not its name. For a URL, the address only decides
@@ -73,8 +75,29 @@ kind `geojson-file`, with the first format in `params.format` and the address, i
 - **Columns** become numbers only when all their values are numbers. Codes such as `08001` stay text.
 - **Shapefiles:** shpjs reads only the shapes. Its table reader misreads tables with a longer header,
   so `dbf.ts` does that, and its reprojection fails silently, so it is done here with proj4.
-- **Datums:** `SHIFTS` (`shapefile.ts`) holds those that proj4 lacks or has wrong, checked with GDAL to
+- **Datums:** `SHIFTS` (`raster/wkt.ts`) holds those that proj4 lacks or has wrong, checked with GDAL to
   within 16 m. For other older datums the app shows a notice.
+
+## FlatGeobuf read from a URL
+
+`src/sources/flatgeobuf/` makes vector tiles in the browser from the parts of a
+[FlatGeobuf](https://flatgeobuf.org/) file that the map shows. The style has an ordinary `vector`
+source with `flatgeobuf://` tiles and one `source-layer`, `features`. Published maps depend on both.
+
+- **A tile** (`tile.ts`): the file's index gives the features in its box, which are read,
+  reprojected, cut (`@maplibre/geojson-vt`) and encoded (`@maplibre/vt-pbf`), on the main thread.
+  Tiles go up to zoom 16; closer levels enlarge them.
+- **Requests** (`pages.ts`): all reads share 64 kB pages, kept in the cache that the raster readers
+  use, and close pages are read together. Only the low-level parts of the `flatgeobuf` package are
+  used: its own reader opens the file again for each area and accepts servers without ranges.
+- **The index** (`index-tree.ts`) is read one level at a time, so a search takes as many round trips
+  as it has levels. Files without one are refused; the converter for local files reads them.
+- **Large files** (`zoom.ts`) get a `minzoom` from the number of features, their average size and
+  where they are dense, and use the extent preview of large GeoJSON. A tile that would still
+  need more than 100,000 features or 32 MB fails, rather than show only some of them.
+- **The CRS** comes from the EPSG code or the WKT in the header. A file without either must hold
+  degrees. Data across the date line is kept together, with longitudes that pass 180.
+- **Left out:** binary attributes, and curves and surfaces, which GeoJSON doesn't have.
 
 ## Rasters read from a URL
 
@@ -82,8 +105,9 @@ GeoZarr and COG are drawn in the browser as raster tiles, through the `geozarr:/
 protocols registered in `MapCanvas`. `src/sources/raster/` holds what they share: `model.ts` (what
 a format must provide), `render.ts` (projection, choice of level, colours), `cache.ts` and
 `formats.ts` (what the app uses). Nothing in these three folders imports the rest of the app:
-`vite.protocols.config.ts` also builds each reader into one module for other MapLibre viewers,
-`dist/geozarr-protocol.js` and `dist/cog-protocol.js`.
+`vite.protocols.config.ts` also builds each reader, and the FlatGeobuf one, into one module for
+other MapLibre viewers: `dist/geozarr-protocol.js`, `dist/cog-protocol.js` and
+`dist/flatgeobuf-protocol.js`.
 
 - **The tile URL is the record of what is drawn** (`raster/url.ts`): the address (`url`), one `var`
   or `band` (colour ramp) or three (red, green, blue), `range`, `ramp` (a name, for the editor) and
@@ -148,9 +172,9 @@ Chrome on Windows and check the hexagons and arc colours.
 ## Gaps and next steps
 
 - OGC API and WFS load once, up to the limit. There is no paging by viewport.
-- Converted files are limited to 5 MB of GeoJSON. FlatGeobuf or GeoParquet would allow more, read by
-  parts from a URL. CSV can't hold projected coordinates or WKT geometries, and KML styles are not used.
-- deck.gl layers read GeoJSON only. MVT and PMTiles sources are MapLibre-only.
+- Converted files are limited to 5 MB of GeoJSON; larger data can be read by parts from a FlatGeobuf
+  URL. GeoParquet is not supported. CSV can't hold projected coordinates or WKT geometries, and KML styles are not used.
+- deck.gl layers read GeoJSON only. MVT, PMTiles and FlatGeobuf sources are MapLibre-only.
 - GeoZarr: no pixel values on click, no labels for positions along other dimensions (time,
   band), and no Zarr version 2 or plain CF Zarr.
 - COG: no pixel values on click, no legend for the colours of a file, and one file per layer: red,

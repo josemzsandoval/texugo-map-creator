@@ -1,14 +1,16 @@
 /**
- * Builds a raster reader (src/sources/geozarr, src/sources/cog) as one ES module for other
- * MapLibre viewers: dist/geozarr-protocol.js, dist/cog-protocol.js. The mode names the
+ * Builds a reader (src/sources/geozarr, src/sources/cog, src/sources/flatgeobuf) as one ES
+ * module for other MapLibre viewers: dist/geozarr-protocol.js and so on. The mode names the
  * reader. Runs after the app's build, into the same folder.
  */
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from 'vite';
 
+const READERS = ['geozarr', 'cog', 'flatgeobuf'];
+
 export default defineConfig(({ mode }) => {
-  if (mode !== 'geozarr' && mode !== 'cog') throw new Error('Use --mode geozarr or --mode cog.');
+  if (!READERS.includes(mode)) throw new Error(`Use --mode ${READERS.join(', ')}.`);
   return {
     publicDir: false,
     // A library build keeps process.env.NODE_ENV, and any mode but this one means development.

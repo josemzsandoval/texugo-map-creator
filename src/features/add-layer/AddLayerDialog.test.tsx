@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -87,5 +89,19 @@ describe('vector files', () => {
     await userEvent.selectOptions(screen.getByLabelText('Format'), 'convert');
     await userEvent.click(addButton());
     await waitFor(() => expect(infos()[2]).toMatchObject({ kind: 'geojson-file', title: 'data' }));
+  });
+
+  it('reads FlatGeobuf by parts from a URL', async () => {
+    const bytes = new Uint8Array(readFileSync('src/test/fgb/grid.fgb'));
+    vi.stubGlobal('fetch', async (_: string, init: { headers: { Range: string } }) => {
+      const [from = 0, to = 0] = init.headers.Range.match(/\d+/g)?.map(Number) ?? [];
+      return new Response(bytes.slice(from, to + 1), { status: 206 });
+    });
+    await userEvent.type(screen.getByLabelText('File address'), 'https://a.test/dialog.fgb');
+    expect(screen.getByText(/Only the parts in view are read/)).toBeInTheDocument();
+    await userEvent.click(addButton());
+    await waitFor(() =>
+      expect(infos()).toMatchObject([{ kind: 'flatgeobuf', title: 'dialog', feature_count: 64 }]),
+    );
   });
 });

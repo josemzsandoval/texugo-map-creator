@@ -71,7 +71,12 @@ You need Node 20 or later.
 - **Data sources.** Your browser reads every source directly, so each service must
   allow cross-origin requests (CORS).
   - GeoJSON from a URL, or a local file embedded in the document (up to 5 MB). URL datasets above a configurable feature count (500,000 by default) start at a closer zoom level, and the map shows their extent until then. Above 1,000,000 features (more than MapLibre layers can draw in a browser) the app offers to draw the data with deck.gl instead.
+  - FlatGeobuf, read directly from its URL. Only the parts in view are downloaded, so the file
+    can hold many gigabytes. It needs a spatial index (GDAL writes one by default:
+    `ogr2ogr -f FlatGeobuf output.fgb input.gpkg`), and the server must support range requests.
+    Large files start at a closer zoom level, and the map shows their extent until then.
   - CSV (or tab-separated), zipped shapefiles, KML / KMZ and GPX, from a local file or a URL.
+    Local FlatGeobuf files work the same way.
     The browser converts them to GeoJSON, which is embedded in the map: up to 5 MB once
     converted. Data from a URL is a copy, so later changes there do not reach the map.
     - CSV needs a longitude and a latitude column, in degrees. The app finds them by name or
@@ -215,12 +220,14 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
   Other MapLibre viewers ignore this metadata. They draw the style without the deck.gl
   layers.
 
-- **GeoZarr and COG layers** are raster sources with `geozarr://` and `cog://` tiles. Other viewers
-  need the protocol that draws them. Each is published with the app as one module:
+- **FlatGeobuf, GeoZarr and COG layers** are sources with `flatgeobuf://` (vector), `geozarr://` and
+  `cog://` (raster) tiles. Other viewers need the protocol that draws them. Each is published with the app as one module:
 
   ```js
+  import { flatgeobufProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/flatgeobuf-protocol.js';
   import { geozarrProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/geozarr-protocol.js';
   import { cogProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/cog-protocol.js';
+  maplibregl.addProtocol('flatgeobuf', flatgeobufProtocol);
   maplibregl.addProtocol('geozarr', geozarrProtocol);
   maplibregl.addProtocol('cog', cogProtocol);
   ```
@@ -233,7 +240,7 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
 
 ## Examples
 
-`examples/` holds six documents. Open them with **Open → File**.
+`examples/` holds seven documents. Open them with **Open → File**.
 
 | File                      | Shows                                                                    |
 | ------------------------- | ------------------------------------------------------------------------ |
@@ -243,8 +250,9 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
 | `ogc-api-features.json`   | an OGC API Features collection (pygeoapi demo) and a deck.gl Scatterplot |
 | `geozarr-sentinel-2.json` | a Sentinel-2 scene read from a GeoZarr store, as red, green and blue     |
 | `cog-sentinel-2.json`     | a Sentinel-2 true-colour image read from a Cloud Optimized GeoTIFF       |
+| `flatgeobuf-census.json`  | 11 million US census blocks read by parts from a 12 GB FlatGeobuf file   |
 
-The last four need their public services to be online.
+The last five need their public services to be online.
 
 ## Project layout
 
@@ -254,7 +262,8 @@ src/
   deck/       deck.gl layer catalogue, accessor compiler, spec → layer registry
   data/       features of a source, field inference, class breaks / categories
   sources/    URL / file / service → MapLibre source (+ capabilities parsing)
-    vector/      CSV, shapefile, KML and GPX → GeoJSON
+    vector/      CSV, shapefile, KML, GPX and local FlatGeobuf → GeoJSON
+    flatgeobuf/  the FlatGeobuf reader and its flatgeobuf:// protocol (also built on its own)
     raster/      what GeoZarr and COG share: projection, tile drawing, cache
     geozarr/     the GeoZarr reader and its geozarr:// protocol (also built on its own)
     cog/         the COG reader and its cog:// protocol (also built on its own)
@@ -281,14 +290,14 @@ See [TECHNICAL.md](TECHNICAL.md) for how the parts fit together.
 
 ## Tech stack
 
-| Area           | Libraries                                                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Map            | [MapLibre GL JS](https://maplibre.org/), [MapLibre style spec](https://maplibre.org/maplibre-style-spec/), [PMTiles](https://github.com/protomaps/PMTiles), [zarrita](https://zarrita.dev/), [proj4js](https://github.com/proj4js/proj4js) |
-| Overlays       | [deck.gl](https://deck.gl/) (core, layers, aggregation layers, MapLibre interop)                                                                                                                                                           |
-| UI             | [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), [Tailwind CSS](https://tailwindcss.com/), [Phosphor Icons](https://phosphoricons.com/), [dnd kit](https://dndkit.com/)                                                 |
-| State and data | [Zustand](https://zustand.docs.pmnd.rs/) + [zundo](https://github.com/charkour/zundo), [TanStack Query](https://tanstack.com/query), [zod](https://zod.dev/)                                                                               |
-| i18n           | [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/)                                                                                                                                                           |
-| Tooling        | [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), TypeScript, ESLint, Prettier                                                                                                                                                     |
+| Area           | Libraries                                                                                                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Map            | [MapLibre GL JS](https://maplibre.org/), [MapLibre style spec](https://maplibre.org/maplibre-style-spec/), [PMTiles](https://github.com/protomaps/PMTiles), [FlatGeobuf](https://flatgeobuf.org/), [zarrita](https://zarrita.dev/), [proj4js](https://github.com/proj4js/proj4js) |
+| Overlays       | [deck.gl](https://deck.gl/) (core, layers, aggregation layers, MapLibre interop)                                                                                                                                                                                                  |
+| UI             | [React](https://react.dev/), [Radix UI](https://www.radix-ui.com/), [Tailwind CSS](https://tailwindcss.com/), [Phosphor Icons](https://phosphoricons.com/), [dnd kit](https://dndkit.com/)                                                                                        |
+| State and data | [Zustand](https://zustand.docs.pmnd.rs/) + [zundo](https://github.com/charkour/zundo), [TanStack Query](https://tanstack.com/query), [zod](https://zod.dev/)                                                                                                                      |
+| i18n           | [i18next](https://www.i18next.com/), [react-i18next](https://react.i18next.com/)                                                                                                                                                                                                  |
+| Tooling        | [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), TypeScript, ESLint, Prettier                                                                                                                                                                                            |
 
 ## Credits and attribution
 
@@ -340,13 +349,15 @@ Label glyphs and the vector-tiles example come from the
   catalogue: contains modified Copernicus Sentinel data 2026.
 - `cog-sentinel-2.json` reads an image of [Earth Search](https://earth-search.aws.element84.com/v1),
   by Element 84, on AWS: contains modified Copernicus Sentinel data 2026.
+- `flatgeobuf-census.json` reads a sample file of the [FlatGeobuf](https://flatgeobuf.org/) project,
+  hosted by [Septima](https://septima.dk/): US Census Bureau blocks, from IPUMS NHGIS.
 - The cities in `world-cities.json` and `deck-overlays.json` are hand-written sample data.
 
 ### Open-source libraries
 
 Texugo Map Creator is built on open-source software, including:
 
-- MapLibre GL JS, PMTiles and geotiff-geokeys-to-proj4 (BSD-3-Clause);
+- MapLibre GL JS, PMTiles, FlatGeobuf and geotiff-geokeys-to-proj4 (BSD-3-Clause);
 - togeojson (BSD-2-Clause);
 - the MapLibre style spec (ISC);
 - deck.gl, React, Radix UI, Tailwind CSS, Phosphor Icons, Zustand, zundo, TanStack
