@@ -22,6 +22,7 @@ export type SourceKind =
   | 'vector-xyz'
   | 'tilejson'
   | 'pmtiles'
+  | 'flatgeobuf'
   | 'geozarr'
   | 'cog'
   | 'raster-xyz'
@@ -35,6 +36,7 @@ export const SOURCE_KINDS: readonly SourceKind[] = [
   'vector-xyz',
   'tilejson',
   'pmtiles',
+  'flatgeobuf',
   'geozarr',
   'cog',
   'raster-xyz',
@@ -64,10 +66,10 @@ export interface SourceInfo {
   inner_layers?: InnerLayer[];
   /** WMS: one legend image per layer (LegendURL or GetLegendGraphic). */
   legends?: SourceLegend[];
-  /** GeoJSON: how many features the data had when it was added. */
+  /** GeoJSON and FlatGeobuf: how many features the data had when it was added. */
   feature_count?: number;
   /**
-   * Large GeoJSON, and GeoZarr and COG without overviews: below its layers' lowest minzoom the
+   * Large GeoJSON and FlatGeobuf, and GeoZarr and COG without overviews: below its layers' lowest minzoom the
    * map draws only the extent (a derived rectangle, see src/document/compile.ts). `minzoom` is the zoom the
    * layers were given when the source was added.
    */
@@ -121,7 +123,9 @@ export function isGeoJsonKind(kind: SourceKind | undefined): boolean {
 }
 
 export function isVectorTileKind(kind: SourceKind | undefined): boolean {
-  return kind === 'vector-xyz' || kind === 'tilejson' || kind === 'pmtiles';
+  return (
+    kind === 'vector-xyz' || kind === 'tilejson' || kind === 'pmtiles' || kind === 'flatgeobuf'
+  );
 }
 
 /** A short random id with a prefix: `lyr_1a2b3c4d`. */

@@ -2,30 +2,12 @@
  * Reads byte ranges of a remote file for geotiff.js. Its own block cache is not used: it
  * can drop blocks that other reads running at the same time still need.
  */
-import { RasterError } from '../raster/error';
-
-/** Bytes from `offset`; fewer than `length` at the end of the file. */
-export type ReadRange = (offset: number, length: number) => Promise<ArrayBuffer>;
+import type { ReadRange } from '../ranges';
 
 const PAGE = 64 * 1024;
 /** Longer reads are image blocks: they are fetched as they are, and kept decoded. */
 const SMALL = 16 * 1024;
 const MAX_PAGES = 256;
-
-/** Reads over HTTP. The server must support ranges: these files can be very large. */
-export function httpRanges(url: string): ReadRange {
-  return async (offset, length) => {
-    const res = await fetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
-    if (res.status === 206) return res.arrayBuffer();
-    void res.body?.cancel();
-    if (res.status === 416) return new ArrayBuffer(0); // past the end
-    throw new RasterError(
-      res.ok
-        ? 'The server does not support range requests, which reading part of a file needs.'
-        : `The server answered ${res.status} for this file.`,
-    );
-  };
-}
 
 /** Small reads (the file's structure) share pages; long ones go straight through. */
 export class PagedSource {

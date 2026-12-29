@@ -10,6 +10,7 @@ import { validateDocument } from '@/document/validate';
 import { exportStyle, useComposer } from '@/features/composer/composerSlice';
 import { BASEMAPS, basemapSource, type Basemap } from '@/features/composer/basemaps';
 import { cogTiles } from '@/sources/cog/url';
+import { flatgeobufTiles, SOURCE_LAYER } from '@/sources/flatgeobuf/url';
 import { geozarrTiles } from '@/sources/geozarr/url';
 import { applyRenderer } from '@/symbology/renderers';
 import { DEFAULT_LABEL, withLabel } from '@/symbology/labels';
@@ -291,3 +292,48 @@ s().addSource({
 });
 s().setView({ center: [-9.2, 38.65], zoom: 9.5 });
 write('cog-sentinel-2.json');
+
+// 7. FlatGeobuf: US census blocks, read by parts from a 12 GB file.
+s().newMap();
+s().setTitle('FlatGeobuf (US census)');
+s().setDescription(
+  'Population of 11 million US census blocks, read by parts from a 12 GB FlatGeobuf file.',
+);
+const blocks = 'https://flatgeobuf.septima.dk/population_areas.fgb';
+const [blockLayer] = s().addSource({
+  id: 'src_blocks',
+  source: {
+    type: 'vector',
+    tiles: [flatgeobufTiles(blocks)],
+    bounds: [-179.1473, 17.8812, 179.7785, 71.3904],
+    minzoom: 11,
+    maxzoom: 16,
+    attribution: 'US Census Bureau, IPUMS NHGIS',
+  },
+  info: {
+    kind: 'flatgeobuf',
+    title: 'Census blocks',
+    url: blocks,
+    extent: [-179.1473, 17.8812, 179.7785, 71.3904],
+    feature_count: 11_100_579,
+    inner_layers: [{ id: SOURCE_LAYER, fields: { population: 'String', GISJOIN: 'String' } }],
+    overview: { minzoom: 11 },
+  },
+  layers: [{ type: 'fill', source_layer: SOURCE_LAYER, minzoom: 11 }],
+});
+s().updateLayer(blockLayer as string, (l: VectorStyleLayer) =>
+  applyRenderer(withPolygonStroke(l, { color: '#243044', width: 0.3, opacity: 0.6 }), {
+    type: 'graduated',
+    field: 'population',
+    method: 'quantile',
+    classes: 5,
+    breaks: [1, 100, 400, 1000],
+    min: 0,
+    max: 5000,
+    ramp: 'YlGnBu',
+    colors: ['#ffffcc', '#a1dab4', '#41b6c4', '#2c7fb8', '#253494'],
+    mode: 'classed',
+  }),
+);
+s().setView({ center: [-73.97, 40.75], zoom: 12 });
+write('flatgeobuf-census.json');

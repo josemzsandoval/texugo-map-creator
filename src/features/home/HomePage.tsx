@@ -299,7 +299,7 @@ export function HomePage() {
               title={t('Add data')}
             >
               {t(
-                'GeoJSON, CSV, shapefile, KML and GPX files and URLs, PMTiles, TileJSON and XYZ tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
+                'GeoJSON, CSV, shapefile, KML, GPX and FlatGeobuf files and URLs, PMTiles, TileJSON and XYZ tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
               )}
             </Feature>
             <Feature icon={<Palette aria-hidden className="h-5 w-5" />} title={t('Style it')}>

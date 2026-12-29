@@ -57,6 +57,14 @@ export const EXAMPLES: Example[] = [
     ),
     online: true,
   },
+  {
+    file: 'flatgeobuf-census.json',
+    title: tKey('FlatGeobuf (US census)'),
+    description: tKey(
+      'Population of 11 million census blocks: only the parts in view of a 12 GB file are read.',
+    ),
+    online: true,
+  },
 ];
 
 const FILES = import.meta.glob<unknown>('/examples/*.json', { import: 'default' });

@@ -17,7 +17,8 @@ import {
 } from '../raster/model';
 import { BlockReader, checkReadable, tagOf, YCBCR } from './blocks';
 import { crsOfGeoKeys, type GeoKeys } from './crs';
-import { httpRanges, PagedSource, type ReadRange } from './source';
+import { httpRanges, type ReadRange } from '../ranges';
+import { PagedSource } from './source';
 
 export interface Level extends BaseLevel {
   cells: BlockReader;
