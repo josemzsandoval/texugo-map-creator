@@ -9,6 +9,8 @@ import { useToastStore } from '@/components/ui/toastStore';
 import { mapMetaOf } from '@/document/meta';
 import { useComposer } from '@/features/composer/composerSlice';
 import { SourceKindBadge } from '@/features/composer/SourceKindBadge';
+import { DATA_EXAMPLES } from '@/sources/examples';
+import { makeTiff, worldTags } from '@/test/tiff';
 
 import { AddLayerDialog } from './AddLayerDialog';
 
@@ -103,5 +105,129 @@ describe('vector files', () => {
     await waitFor(() =>
       expect(infos()).toMatchObject([{ kind: 'flatgeobuf', title: 'dialog', feature_count: 64 }]),
     );
+  });
+});
+
+describe('examples', () => {
+  const urlOf = (format: string) => DATA_EXAMPLES.find((e) => e.format === format)!.url;
+  const use = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
+  const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
+
+  it('fills in the form, links to the source, and adds the data', async () => {
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      fetched.push(url);
+      return new Response('latitude,longitude,mag\n1,2,3\n');
+    });
+    expect(screen.getByRole('link', { name: /^Data source of CSV/ })).toHaveAttribute(
+      'href',
+      'https://earthquake.usgs.gov/earthquakes/feed/v1.0/csv.php',
+    );
+    await use(/^Use CSV/);
+    expect(screen.getByLabelText('File address')).toHaveValue(urlOf('csv'));
+    expect(screen.getByLabelText('File address')).toHaveFocus();
+    expect(fetched).toEqual([]);
+    await userEvent.click(addButton());
+    await waitFor(() =>
+      expect(infos()).toMatchObject([
+        { title: 'Earthquakes of the past 30 days', url: urlOf('csv'), params: { format: 'csv' } },
+      ]),
+    );
+    expect(fetched).toEqual([urlOf('csv')]);
+  });
+
+  it('drops the title of the example when another address is typed, not one the user wrote', async () => {
+    const title = screen.getByLabelText('Title (optional)');
+    const url = screen.getByLabelText('File address');
+    await use(/^Use KML/);
+    expect(title).toHaveValue('Earthquakes of the past week');
+    await userEvent.type(url, 'x');
+    expect(title).toHaveValue('');
+    await use(/^Use KML/);
+    await userEvent.type(title, '!');
+    await userEvent.type(url, 'x');
+    expect(title).toHaveValue('Earthquakes of the past week!');
+  });
+
+  it('reads a raster example', async () => {
+    const tiff = makeTiff([
+      { width: 4, height: 4, tile: 16, value: (r, c) => r * 4 + c, tags: worldTags(4) },
+    ]);
+    const bytes = new Uint8Array(tiff);
+    vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
+      const range = new Headers(init?.headers).get('Range') ?? 'bytes=0-';
+      const [from = 0, to = bytes.length - 1] = (range.match(/\d+/g) ?? []).map(Number);
+      const part = bytes.slice(from, to + 1);
+      return new Response(part, {
+        status: 206,
+        headers: {
+          'Content-Range': `bytes ${from}-${from + part.length - 1}/${bytes.length}`,
+        },
+      });
+    });
+    await openTab('Raster / WMS');
+    await use('GeoTIFF / COG');
+    await use(/^Use Satellite image/);
+    await userEvent.click(screen.getByRole('button', { name: 'Read the file' }));
+    expect(await screen.findByRole('button', { name: 'Add layer' })).toBeEnabled();
+    expect(screen.getByLabelText('Title (optional)')).toHaveValue(
+      'Satellite image of Lisboa (Sentinel-2)',
+    );
+  });
+
+  it('stops raster tiles at their last zoom', async () => {
+    await openTab('Raster / WMS');
+    await use('XYZ tiles');
+    await use(/^Use Blue Marble/);
+    await userEvent.click(addButton());
+    await waitFor(() => expect(infos()).toMatchObject([{ kind: 'raster-xyz' }]));
+    const sources = Object.values(useComposer.getState().style.sources);
+    expect(sources).toContainEqual(
+      expect.objectContaining({ tiles: [urlOf('raster-xyz')], maxzoom: 8 }),
+    );
+  });
+
+  it('forgets the zoom and layers of an example with its address, not what the user set', async () => {
+    const zoom = () => screen.getByLabelText('Max zoom of the tiles');
+    await openTab('Raster / WMS');
+    await use('XYZ tiles');
+    await use(/^Use Blue Marble/);
+    expect(zoom()).toHaveValue(8);
+    await userEvent.type(screen.getByLabelText('Tile URL template'), 'x');
+    expect(zoom()).toHaveValue(22);
+    await use(/^Use Blue Marble/);
+    await userEvent.clear(zoom());
+    await userEvent.type(zoom(), '7');
+    await userEvent.type(screen.getByLabelText('Tile URL template'), 'x');
+    expect(zoom()).toHaveValue(7);
+
+    await openTab('Vector tiles');
+    await use('XYZ template');
+    await use(/^Use Countries/);
+    expect(screen.getAllByLabelText('Source layer name')).toHaveLength(3);
+    await userEvent.type(screen.getByLabelText('Tile URL template'), 'x');
+    expect(screen.getByLabelText('Source layer name')).toHaveValue('');
+    expect(zoom()).toHaveValue(14);
+  });
+
+  it('picks the layer the example is about, and the first of another service', async () => {
+    const wanted = 'gebiedsindelingen:provincie_gegeneraliseerd';
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          `<WFS_Capabilities version="2.0.0">${['first', wanted]
+            .map((n) => `<FeatureType><Name>${n}</Name></FeatureType>`)
+            .join('')}</WFS_Capabilities>`,
+        ),
+    );
+    await openTab('OGC API / WFS');
+    await use('WFS');
+    await use(/^Use Provinces/);
+    await userEvent.click(screen.getByRole('button', { name: 'List layers' }));
+    expect(await screen.findByRole('radio', { name: wanted })).toBeChecked();
+    await userEvent.type(screen.getByLabelText('Service address'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'List layers' }));
+    expect(await screen.findByRole('radio', { name: 'first' })).toBeChecked();
   });
 });

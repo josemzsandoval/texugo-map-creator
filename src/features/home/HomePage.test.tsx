@@ -48,6 +48,16 @@ describe('home page', () => {
     expect(screen.queryByTestId('home-draft')).toBeNull();
   });
 
+  it('links to where the data of the examples comes from', () => {
+    render(<HomePage />);
+    for (const { label, url } of EXAMPLES.flatMap((ex) => ex.sources)) {
+      const link = screen.getByRole('link', { name: label });
+      expect(link).toHaveAttribute('href', url);
+      expect(link.closest('button')).toBeNull();
+    }
+    expect(screen.getAllByText('Sample data written for this app')).toHaveLength(2);
+  });
+
   it('starts a new map in the editor', async () => {
     render(<HomePage />);
     await userEvent.click(screen.getByTestId('home-new'));

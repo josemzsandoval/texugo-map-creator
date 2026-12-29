@@ -254,6 +254,33 @@ The document is a plain MapLibre style. Everything Texugo Map Creator adds sits 
 
 The last five need their public services to be online.
 
+### Example data for every format
+
+**Add layer** offers open data to try each format with: **Use** fills in the form. The
+addresses are in `src/sources/examples.ts` and on the documentation page (`#/docs`).
+
+| Format           | Data                                   | Source                                                                                                    | License                                |
+| ---------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| GeoJSON          | Countries of the world                 | [Natural Earth](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/) | public domain                          |
+| CSV              | Earthquakes of the past 30 days        | [USGS](https://earthquake.usgs.gov/earthquakes/feed/v1.0/csv.php)                                         | public domain                          |
+| Shapefile        | Countries of the world                 | [Natural Earth](https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-countries/) | public domain                          |
+| KML              | Earthquakes of the past week           | [USGS](https://earthquake.usgs.gov/earthquakes/feed/v1.0/kml.php)                                         | public domain                          |
+| GPX              | Free-flow toll motorways in France     | [data.gouv.fr](https://www.data.gouv.fr/datasets/autoroutes-et-peages-en-flux-libre)                      | Licence Ouverte 2.0                    |
+| FlatGeobuf       | US counties                            | [FlatGeobuf](https://github.com/flatgeobuf/flatgeobuf/tree/master/test/data)                              | test data of a BSD-2-Clause repository |
+| PMTiles          | Firenze (vector)                       | [Protomaps, © OpenStreetMap contributors](https://docs.protomaps.com/basemaps/downloads)                  | ODbL                                   |
+| PMTiles          | Black and white world map (raster)     | [Stamen Design, © OpenStreetMap contributors](https://maps.stamen.com/)                                   | CC BY, ODbL                            |
+| TileJSON         | OpenStreetMap of the world             | [OpenFreeMap, © OpenStreetMap contributors](https://openfreemap.org/)                                     | ODbL                                   |
+| XYZ (vector)     | Countries of the world                 | [MapLibre, Natural Earth](https://github.com/maplibre/demotiles)                                          | public domain                          |
+| XYZ (raster)     | Blue Marble satellite image            | [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/)                                                   | NASA open data                         |
+| WMS              | OpenStreetMap of the world             | [terrestris, © OpenStreetMap contributors](https://www.terrestris.de/en/openstreetmap-wms/)               | ODbL                                   |
+| GeoZarr          | Satellite scene of Lisboa (Sentinel-2) | [Copernicus, EOPF Explorer](https://explorer.eopf.copernicus.eu/)                                         | Copernicus open data                   |
+| GeoTIFF / COG    | Satellite image of Lisboa (Sentinel-2) | [Copernicus, Earth Search](https://earth-search.aws.element84.com/v1)                                     | Copernicus open data                   |
+| OGC API Features | Large lakes                            | [pygeoapi, Natural Earth](https://demo.pygeoapi.io/master/collections/lakes)                              | public domain                          |
+| WFS              | Provinces of the Netherlands           | [CBS, PDOK](https://www.pdok.nl/introductie/-/article/cbs-gebiedsindelingen)                              | CC BY 4.0                              |
+
+NASA imagery: we acknowledge the use of imagery provided by services from NASA's Global Imagery
+Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
+
 ## Project layout
 
 ```

@@ -15,7 +15,7 @@ import {
   Translate,
   WifiHigh,
 } from '@phosphor-icons/react';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Alert } from '@/components/ui/Alert';
@@ -260,13 +260,13 @@ export function HomePage() {
           )}
           <ul className="mt-4 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
             {EXAMPLES.map((ex) => (
-              <li key={ex.file}>
+              <li key={ex.file} className="transition-colors hover:bg-slate-50">
                 <button
                   type="button"
                   onClick={() => ask({ kind: 'example', example: ex })}
                   disabled={busy !== null}
                   aria-busy={busy === ex.file || undefined}
-                  className="group flex w-full items-start gap-4 px-4 py-4 text-left transition-colors hover:bg-slate-50 disabled:opacity-60"
+                  className="group flex w-full items-start gap-4 px-4 pb-1.5 pt-4 text-left disabled:opacity-60"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium text-fg group-hover:text-accent">
@@ -284,6 +284,29 @@ export function HomePage() {
                     {busy === ex.file ? t('Opening…') : t('Open')}
                   </span>
                 </button>
+                {/* Beside the button, not in it: links can't be inside a button. */}
+                <p className="px-4 pb-4 text-xs text-fg-subtle">
+                  {ex.sources.length ? (
+                    <>
+                      {t('Data source:')}{' '}
+                      {ex.sources.map((s, i) => (
+                        <Fragment key={s.url}>
+                          {i > 0 && ', '}
+                          <a
+                            href={s.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline hover:text-fg"
+                          >
+                            {s.label}
+                          </a>
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : (
+                    t('Sample data written for this app')
+                  )}
+                </p>
               </li>
             ))}
           </ul>
