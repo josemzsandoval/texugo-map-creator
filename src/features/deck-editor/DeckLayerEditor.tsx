@@ -378,7 +378,7 @@ export function DeckLayerEditor({ spec, error }: { spec: DeckLayerSpec; error?: 
               className="h-8 text-xs"
             />
           )}
-          {spec.source && infos[spec.source]?.kind === 'ogcapi' && (
+          {['ogcapi', 'arcgis-feature'].includes(infos[spec.source ?? '']?.kind ?? '') && (
             <p className="text-xs text-slate-500">
               {t('Reads the features the map loaded from the service.')}
             </p>

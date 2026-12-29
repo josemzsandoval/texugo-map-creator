@@ -43,6 +43,8 @@ const SOURCE_KINDS = [
   'wms',
   'ogcapi',
   'wfs',
+  'arcgis-map',
+  'arcgis-feature',
 ];
 const DECK_TYPES = [
   'GeoJsonLayer',
@@ -338,7 +340,7 @@ export function DocsPage() {
               </li>
               <li>
                 {rt(
-                  'Press {{add}} to add data: GeoJSON, CSV, shapefile, KML, GPX and FlatGeobuf files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, GeoTIFF / COG, WMS, WFS and OGC API Features.',
+                  'Press {{add}} to add data: GeoJSON, CSV, shapefile, KML, GPX and FlatGeobuf files and URLs, PMTiles, TileJSON and XYZ vector tiles, XYZ raster tiles, GeoZarr, GeoTIFF / COG, WMS, WFS, OGC API Features, and ArcGIS MapServer and FeatureServer.',
                   { add: b(t('Add layer')) },
                 )}{' '}
                 {rt(

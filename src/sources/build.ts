@@ -6,7 +6,8 @@
  * OGC API Features and WFS as GeoJSON request URLs, tiles by template or TileJSON,
  * PMTiles through the `pmtiles://` protocol, FlatGeobuf through `flatgeobuf://` tiles
  * (src/sources/flatgeobuf), GeoZarr and COG through `geozarr://` and
- * `cog://` tiles (src/sources/raster), WMS as a GetMap tile template.
+ * `cog://` tiles (src/sources/raster), WMS as a GetMap tile template, ArcGIS map services
+ * as tile or export templates and ArcGIS feature layers as GeoJSON query URLs.
  * All requests come from the browser, so services must allow cross-origin use (CORS).
  */
 import type { RasterSourceSpecification, SourceSpecification } from 'maplibre-gl';
@@ -19,6 +20,18 @@ import i18n from '@/i18n';
 import type { GeoCollection } from '@/map/types';
 import { DEFAULT_RASTER_RAMP, getRamp } from '@/symbology/ramps';
 
+import {
+  arcgisAttribution,
+  arcgisExtent,
+  arcgisLayers,
+  arcgisTileGrid,
+  arcgisTitle,
+  parseArcgisUrl,
+  serviceErrorOf,
+  type ArcgisAddress,
+  type ArcgisLayer,
+  type ArcgisTileGrid,
+} from './arcgis';
 import { SourceError } from './error';
 import { flatgeobufTiles, SOURCE_LAYER } from './flatgeobuf/url';
 import { extentOf, geometryKinds, layersFor } from './geojson';
@@ -62,7 +75,7 @@ export class TooManyFeaturesError extends SourceError {
   }
 }
 
-/** Default feature limit for OGC API Features and WFS requests. */
+/** Default feature limit for OGC API Features, WFS and ArcGIS requests. */
 export const DEFAULT_FEATURE_LIMIT = 1000;
 
 function absolute(url: string): string {
@@ -93,11 +106,15 @@ async function getJson(url: string): Promise<Record<string, unknown>> {
     );
   }
   if (!res.ok) throw new SourceError(`${url} answered ${res.status} ${res.statusText}`.trim());
+  let json: Record<string, unknown>;
   try {
-    return (await res.json()) as Record<string, unknown>;
+    json = (await res.json()) as Record<string, unknown>;
   } catch {
     throw new SourceError(`${url} did not answer with JSON.`);
   }
+  const error = serviceErrorOf(json);
+  if (error) throw new SourceError(i18n.t('The service answered: {{error}}', { error }));
+  return json;
 }
 
 async function getXml(url: string): Promise<Document> {
@@ -874,11 +891,13 @@ export async function ogcCollections(url: string): Promise<OgcCollection[]> {
     });
 }
 
-async function sampleLayers(url: string): Promise<{ layers: NewLayer[]; extent?: Extent }> {
+async function sampleLayers(
+  url: string,
+): Promise<{ fc: GeoCollection; layers: NewLayer[]; extent?: Extent }> {
   try {
     const fc = await fetchGeoJson(url);
     const extent = extentOf(fc);
-    return { layers: layersFor(fc), ...(extent ? { extent } : {}) };
+    return { fc, layers: layersFor(fc), ...(extent ? { extent } : {}) };
   } catch (e) {
     throw new SourceError(
       `Could not load the features: ${e instanceof Error ? e.message : String(e)}`,
@@ -967,4 +986,198 @@ export async function wfsSource(
     },
     layers,
   );
+}
+
+// --- ArcGIS services --------------------------------------------------------------------
+
+export interface ArcgisService {
+  address: ArcgisAddress;
+  title: string;
+  /** Map services: every layer. Feature services: those that can be queried. */
+  layers: ArcgisLayer[];
+  /** The layers to start with: the one in the address, or those the service draws. */
+  initial: string[];
+  /** Set when the map service is drawn from its cached tiles, which hold all its layers. */
+  tiles?: ArcgisTileGrid;
+  extent?: Extent;
+  attribution?: string;
+}
+
+const tokenParam = ({ token }: ArcgisAddress): Record<string, string> => (token ? { token } : {});
+
+/**
+ * Read an ArcGIS service, to draw it as a map (MapServer only) or to load the features of
+ * a layer (FeatureServer, or MapServer: both answer the same query).
+ */
+export async function arcgisService(url: string, use: 'map' | 'features'): Promise<ArcgisService> {
+  const address = parseArcgisUrl(absolute(url));
+  if (!address) {
+    throw new SourceError(
+      i18n.t(
+        'This is not the address of an ArcGIS MapServer or FeatureServer (…/rest/services/…/MapServer).',
+      ),
+    );
+  }
+  if (use === 'map' && address.type === 'FeatureServer') {
+    throw new SourceError(
+      i18n.t('This is a FeatureServer, which has no images. Add it in the tab “{{tab}}”.', {
+        tab: i18n.t('Feature services'),
+      }),
+    );
+  }
+  const json = await getJson(serviceUrl(address.root, { ...tokenParam(address), f: 'json' }));
+  const layers = arcgisLayers(json).filter((l) => use === 'map' || l.features);
+  const { layerId } = address;
+  const named = layers.filter(
+    (l) => layerId !== undefined && (l.name === layerId || l.groups.includes(layerId)),
+  );
+  // Services published as tiles only can't draw anything else.
+  const draws = typeof json.capabilities !== 'string' || /\bMap\b/.test(json.capabilities);
+  const grid = use === 'map' ? arcgisTileGrid(json) : null;
+  const tiles = grid && (!named.length || !draws) ? grid : null;
+  if (use === 'map' && !tiles && !draws) {
+    throw new SourceError(
+      i18n.t('This service only has tiles, on a grid that web maps cannot use.'),
+    );
+  }
+  if (!layers.length && !tiles) throw new SourceError(i18n.t('The service lists no layers.'));
+  const extent = await arcgisExtent(json.fullExtent);
+  const attribution = arcgisAttribution(json);
+  return {
+    address,
+    title: arcgisTitle(address.root, json),
+    layers,
+    initial: (named.length ? named : layers.filter((l) => l.visible)).map((l) => l.name),
+    ...(tiles ? { tiles } : {}),
+    ...(extent ? { extent } : {}),
+    ...(attribution ? { attribution } : {}),
+  };
+}
+
+/** An ArcGIS map service as raster tiles: its cache, or an image drawn for each tile. */
+export function arcgisMapSource(
+  service: ArcgisService,
+  ids: string[],
+  opts: { title?: string } = {},
+): AddableSource {
+  const { address, tiles, extent, attribution } = service;
+  const picked = service.layers.filter((l) => ids.includes(l.name));
+  if (!tiles && !picked.length) throw new SourceError('Pick at least one layer.');
+  // The placeholders must stay unencoded for MapLibre to fill them in.
+  let template: string;
+  if (tiles) {
+    template = `${address.root}/tile/{z}/{y}/{x}${
+      address.token ? `?${new URLSearchParams(tokenParam(address))}` : ''
+    }`;
+  } else {
+    const asDrawn = service.layers.every((l) => l.visible === ids.includes(l.name));
+    const base = serviceUrl(`${address.root}/export`, {
+      ...tokenParam(address),
+      bboxSR: '3857',
+      imageSR: '3857',
+      size: '256,256',
+      format: 'png32',
+      transparent: 'true',
+      ...(asDrawn ? {} : { layers: `show:${picked.map((l) => l.name).join(',')}` }),
+      f: 'image',
+    });
+    template = `${base}&bbox={bbox-epsg-3857}`;
+  }
+  const only = !tiles && picked.length === 1 ? picked[0] : undefined;
+  return {
+    id: newId('src'),
+    source: {
+      type: 'raster',
+      tiles: [template],
+      tileSize: tiles?.tileSize ?? 256,
+      ...(tiles ? { minzoom: tiles.minzoom, maxzoom: tiles.maxzoom } : {}),
+      ...(attribution ? { attribution } : {}),
+    },
+    info: {
+      kind: 'arcgis-map',
+      title: opts.title?.trim() || (only?.title ?? service.title),
+      url: serviceUrl(address.root, tokenParam(address)),
+      ...(tiles ? {} : { params: { layers: picked.map((l) => l.name).join(',') } }),
+      ...(extent ? { extent } : {}),
+    },
+    layers: [{ type: 'raster' }],
+  };
+}
+
+export interface ArcgisFeatures {
+  added: AddableSource;
+  /** Set when the layer has more features than were loaded. */
+  limited?: { shown: number; total?: number };
+}
+
+/** An ArcGIS feature layer as one GeoJSON query, up to a number of features. */
+export async function arcgisFeatureSource(
+  service: ArcgisService,
+  layer: ArcgisLayer,
+  limit = DEFAULT_FEATURE_LIMIT,
+): Promise<ArcgisFeatures> {
+  const { address } = service;
+  const token = tokenParam(address);
+  const root = `${address.root}/${layer.name}`;
+  // The layer says what it supports: services often list only JSON, even when it has more.
+  const about = await getJson(serviceUrl(root, { ...token, f: 'json' }));
+  const formats = about.supportedQueryFormats;
+  if (typeof formats === 'string' && !/geojson/i.test(formats)) {
+    throw new SourceError(i18n.t('This layer cannot be read as GeoJSON.'));
+  }
+  const max = Number(about.maxRecordCount) || Infinity;
+  const paged = (about.advancedQueryCapabilities as { supportsPagination?: boolean } | undefined)
+    ?.supportsPagination;
+  const query = { ...token, where: '1=1' };
+  const data = serviceUrl(`${root}/query`, {
+    ...query,
+    outFields: '*',
+    outSR: '4326',
+    ...(paged ? { resultRecordCount: String(Math.min(limit, max)) } : {}),
+    f: 'geojson',
+  });
+  const { fc, layers, extent } = await sampleLayers(data).catch((e: unknown) => {
+    // Servers fail on answers that are too big, such as many detailed outlines.
+    const hint = i18n.t('If the layer is large or detailed, try fewer features.');
+    throw new SourceError(
+      `${e instanceof Error ? e.message : String(e)}. ${hint}`.replace('..', '.'),
+    );
+  });
+  if (!fc.features.length) throw new SourceError(i18n.t('The layer has no features.'));
+  const flags = fc as {
+    exceededTransferLimit?: boolean;
+    properties?: { exceededTransferLimit?: boolean };
+  };
+  let limited: ArcgisFeatures['limited'];
+  if (flags.exceededTransferLimit || flags.properties?.exceededTransferLimit) {
+    limited = { shown: fc.features.length };
+    try {
+      const { count } = await getJson(
+        serviceUrl(`${root}/query`, { ...query, returnCountOnly: 'true', f: 'json' }),
+      );
+      if (typeof count === 'number' && count > limited.shown) limited.total = count;
+    } catch {
+      /* the notice goes without the total */
+    }
+  }
+  const box = extent ?? service.extent;
+  const added = geojsonSource(
+    newId('src'),
+    data,
+    {
+      kind: 'arcgis-feature',
+      title: layer.title,
+      url: serviceUrl(address.root, token),
+      params: { layer: layer.name, limit },
+      ...(box ? { extent: box } : {}),
+    },
+    layers,
+  );
+  const attribution = arcgisAttribution(about) ?? service.attribution;
+  return {
+    added: attribution
+      ? { ...added, source: { ...added.source, attribution } as SourceSpecification }
+      : added,
+    ...(limited ? { limited } : {}),
+  };
 }

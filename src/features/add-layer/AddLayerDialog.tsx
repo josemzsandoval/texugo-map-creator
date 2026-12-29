@@ -1,6 +1,7 @@
 /**
  * Add data to the map: GeoJSON, CSV, shapefiles, KML, GPX and FlatGeobuf (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
- * raster tiles, WMS, GeoZarr and GeoTIFF / COG, OGC API Features and WFS.
+ * raster tiles, WMS, GeoZarr and GeoTIFF / COG, OGC API Features, WFS,
+ * and ArcGIS map and feature services.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +21,9 @@ import { ApproximateNote, RasterVariables } from '@/features/composer/RasterVari
 import type { AddableSource } from '@/features/composer/styleModel';
 import { selectClass } from '@/features/composer/SymbologyEditor';
 import {
+  arcgisFeatureSource,
+  arcgisMapSource,
+  arcgisService,
   DEFAULT_FEATURE_LIMIT,
   flatgeobufSource,
   geojsonFromUrl,
@@ -38,6 +42,8 @@ import {
   serviceLegendUrl,
   wmsCapabilities,
   wmsSource,
+  type ArcgisFeatures,
+  type ArcgisService,
   type OgcCollection,
   type RasterView,
   type ServiceLayer,
@@ -51,6 +57,7 @@ import { formatOfUrl } from '@/sources/vector/formats';
 import { QuestionError, type Answers, type Question } from '@/sources/vector/model';
 
 import { announceImport } from './announceImport';
+import { announceLimit } from './announceLimit';
 import { announceOverview } from './announceOverview';
 import { addAsDeckLayer } from './deckFallback';
 import { ExampleData } from './ExampleData';
@@ -773,7 +780,7 @@ function RasterDataForm({ format, onDone }: { format: RasterFormat; onDone: () =
 function RasterTab({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
   const { busy, error, setError, run } = useAdder(onDone);
-  const [mode, setMode] = useState<'wms' | 'xyz' | RasterFormat>('wms');
+  const [mode, setMode] = useState<'wms' | 'arcgis-map' | 'xyz' | RasterFormat>('wms');
   const [url, setUrl] = useState('');
   const { title, setTitle, fillTitle, dropFilledTitle } = useTitle();
   const [tileSize, setTileSize] = useState(256);
@@ -781,15 +788,28 @@ function RasterTab({ onDone }: { onDone: () => void }) {
   /** The example in use: its layer is picked once the layers are listed. */
   const preset = useRef<DataExample | null>(null);
   const [caps, setCaps] = useState<{ version: string; layers: ServiceLayer[] } | null>(null);
+  const [arcgis, setArcgis] = useState<ArcgisService | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [styles, setStyles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  /** What was read from the last address is void. */
+  const forget = () => {
+    setCaps(null);
+    setArcgis(null);
+  };
 
   const discover = async () => {
     setLoading(true);
     setError(null);
-    setCaps(null);
+    forget();
     try {
+      if (mode === 'arcgis-map') {
+        const s = await arcgisService(url, 'map');
+        setArcgis(s);
+        const wanted = s.layers.find((l) => l.name === preset.current?.layer);
+        setPicked(wanted ? [wanted.name] : s.initial);
+        return;
+      }
       const c = await wmsCapabilities(url);
       setCaps(c);
       setStyles({});
@@ -804,6 +824,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
 
   const submit = () => {
     if (mode === 'xyz') return void run(() => rasterXyz(url, { title, tileSize, maxzoom }));
+    if (arcgis) return void run(() => arcgisMapSource(arcgis, picked, { title }));
     if (!caps) return void discover();
     void run(() =>
       wmsSource(
@@ -820,11 +841,12 @@ function RasterTab({ onDone }: { onDone: () => void }) {
       value={mode}
       onChange={(m) => {
         setMode(m);
-        setCaps(null);
+        forget();
         setError(null);
       }}
       options={[
         { value: 'wms', label: 'WMS' },
+        { value: 'arcgis-map', label: 'ArcGIS MapServer' },
         { value: 'xyz', label: t('XYZ tiles') },
         { value: 'geozarr', label: 'GeoZarr' },
         { value: 'cog', label: 'GeoTIFF / COG' },
@@ -841,16 +863,29 @@ function RasterTab({ onDone }: { onDone: () => void }) {
     );
   }
 
+  const toggle = (n: string) =>
+    setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
+  const read = caps ?? arcgis;
   return (
     <Form error={error} onSubmit={submit}>
       {modes}
       <Field
         id="r-url"
-        label={mode === 'wms' ? t('WMS address') : t('Tile URL template')}
+        label={
+          mode === 'wms'
+            ? t('WMS address')
+            : mode === 'xyz'
+              ? t('Tile URL template')
+              : t('Service address')
+        }
         hint={
           mode === 'wms'
             ? t('The service address (GetCapabilities is read from it).')
-            : t('With {z}, {x} and {y} (or {bbox-epsg-3857}).')
+            : mode === 'xyz'
+              ? t('With {z}, {x} and {y} (or {bbox-epsg-3857}).')
+              : t(
+                  'The address of the MapServer or of one of its layers. A token in it is saved in the map.',
+                )
         }
       >
         <Input
@@ -859,7 +894,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
           value={url}
           onChange={(e) => {
             setUrl(e.target.value);
-            setCaps(null);
+            forget();
             if (preset.current?.maxzoom === maxzoom) setMaxzoom(RASTER_MAXZOOM);
             preset.current = null;
             dropFilledTitle();
@@ -897,9 +932,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
           layers={caps.layers}
           selected={picked}
           multiple
-          onToggle={(n) =>
-            setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n])
-          }
+          onToggle={toggle}
           wms={{
             url,
             version: caps.version,
@@ -908,7 +941,15 @@ function RasterTab({ onDone }: { onDone: () => void }) {
           }}
         />
       )}
-      {(mode === 'xyz' || caps) && (
+      {arcgis &&
+        (arcgis.tiles ? (
+          <Alert tone="info">
+            {t('This service is ready-made tiles: all its layers are drawn together.')}
+          </Alert>
+        ) : (
+          <ServiceLayerPicker layers={arcgis.layers} selected={picked} multiple onToggle={toggle} />
+        ))}
+      {(mode === 'xyz' || read) && (
         <Field id="r-title" label={t('Title (optional)')}>
           <Input id="r-title" value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
@@ -916,16 +957,16 @@ function RasterTab({ onDone }: { onDone: () => void }) {
       <Button
         type="submit"
         loading={busy || loading}
-        disabled={!url.trim() || (mode === 'wms' && !!caps && !picked.length)}
+        disabled={!url.trim() || (!!read && !arcgis?.tiles && !picked.length)}
       >
-        {mode === 'wms' && !caps ? t('List layers') : t('Add layer')}
+        {mode !== 'xyz' && !read ? t('List layers') : t('Add layer')}
       </Button>
       <ExampleData
         formats={[mode === 'xyz' ? 'raster-xyz' : mode]}
         onUse={(ex, name) => {
           setError(null);
           setUrl(ex.url);
-          setCaps(null);
+          forget();
           fillTitle(name);
           preset.current = ex;
           if (ex.maxzoom) {
@@ -941,9 +982,10 @@ function RasterTab({ onDone }: { onDone: () => void }) {
 function FeaturesTab({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation();
   const { busy, error, setError, run } = useAdder(onDone);
-  const [mode, setMode] = useState<'ogcapi' | 'wfs'>('ogcapi');
+  const [mode, setMode] = useState<'ogcapi' | 'wfs' | 'arcgis-feature'>('ogcapi');
   const [url, setUrl] = useState('');
   const [layers, setLayers] = useState<(ServiceLayer | OgcCollection)[] | null>(null);
+  const [arcgis, setArcgis] = useState<ArcgisService | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [limit, setLimit] = useState(DEFAULT_FEATURE_LIMIT);
   /** The layer an example is about, picked once the layers are listed. */
@@ -955,10 +997,14 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
     setError(null);
     setLayers(null);
     try {
+      const service = mode === 'arcgis-feature' ? await arcgisService(url, 'features') : null;
       const list =
-        mode === 'ogcapi' ? await ogcCollections(url) : (await wfsCapabilities(url)).layers;
+        service?.layers ??
+        (mode === 'ogcapi' ? await ogcCollections(url) : (await wfsCapabilities(url)).layers);
+      setArcgis(service);
       setLayers(list);
-      setPicked((list.find((l) => l.name === wanted.current) ?? list[0])?.name ?? null);
+      const first = wanted.current ?? service?.initial[0];
+      setPicked((list.find((l) => l.name === first) ?? list[0])?.name ?? null);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -969,6 +1015,15 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
   const submit = () => {
     const layer = layers?.find((l) => l.name === picked);
     if (!layer) return void discover();
+    if (mode === 'arcgis-feature') {
+      const from = arcgis?.layers.find((l) => l.name === picked);
+      if (!arcgis || !from) return;
+      let result: ArcgisFeatures | null = null;
+      return void run(
+        async () => (result = await arcgisFeatureSource(arcgis, from, limit)).added,
+        () => result && announceLimit(result),
+      );
+    }
     void run(() =>
       mode === 'ogcapi'
         ? ogcSource(url, layer as OgcCollection, limit)
@@ -987,6 +1042,7 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
         options={[
           { value: 'ogcapi', label: 'OGC API Features' },
           { value: 'wfs', label: 'WFS' },
+          { value: 'arcgis-feature', label: 'ArcGIS FeatureServer' },
         ]}
         label={t('Feature service')}
       />
@@ -996,7 +1052,11 @@ function FeaturesTab({ onDone }: { onDone: () => void }) {
         hint={
           mode === 'ogcapi'
             ? t('The landing page, /collections, or one collection.')
-            : t('The WFS address (GetCapabilities is read from it). Needs GeoJSON output.')
+            : mode === 'wfs'
+              ? t('The WFS address (GetCapabilities is read from it). Needs GeoJSON output.')
+              : t(
+                  'The address of the FeatureServer (or MapServer) or of one of its layers. A token in it is saved in the map.',
+                )
         }
       >
         <Input
@@ -1073,7 +1133,7 @@ export function AddLayerDialog({
             <TabsTrigger value="geojson">{t('Vector files')}</TabsTrigger>
             <TabsTrigger value="vector">{t('Vector tiles')}</TabsTrigger>
             <TabsTrigger value="raster">{t('Raster / WMS')}</TabsTrigger>
-            <TabsTrigger value="features">{t('OGC API / WFS')}</TabsTrigger>
+            <TabsTrigger value="features">{t('Feature services')}</TabsTrigger>
           </TabsList>
           <TabsContent value="geojson">
             <VectorFileTab onDone={done} />

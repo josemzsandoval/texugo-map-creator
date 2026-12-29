@@ -50,6 +50,8 @@ Every source describes itself in the style, so another viewer needs nothing more
 | GeoZarr                  | `raster`, `tiles: [geozarr://tile/{z}/{x}/{y}?…]` (see below)                      |
 | GeoTIFF / COG            | `raster`, `tiles: [cog://tile/{z}/{x}/{y}?…]` (see below)                          |
 | WMS                      | `raster`, `tiles: [GetMap … BBOX={bbox-epsg-3857}]`                                |
+| ArcGIS MapServer         | `raster`, `tiles: […/tile/{z}/{y}/{x}]` or `[…/export?… bbox={bbox-epsg-3857}]`    |
+| ArcGIS FeatureServer     | `geojson`, data = `…/<layer>/query?where=1=1&f=geojson&resultRecordCount=N`        |
 
 How each source was added is kept in `metadata.texugo_map_creator.sources[id]`. The editors
 use it to pick their panels.
