@@ -1,6 +1,6 @@
 /**
  * Add data to the map: GeoJSON (URL or file), vector tiles (XYZ, TileJSON, PMTiles),
- * raster tiles, WMS, GeoZarr and COG, OGC API Features and WFS.
+ * raster tiles, WMS, GeoZarr and GeoTIFF / COG, OGC API Features and WFS.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -511,11 +511,11 @@ function RasterDataForm({ format, onDone }: { format: RasterFormat; onDone: () =
     >
       <Field
         id="z-url"
-        label={cog ? t('COG address') : t('GeoZarr address')}
+        label={cog ? t('GeoTIFF / COG address') : t('GeoZarr address')}
         hint={
           cog
             ? t(
-                'A Cloud Optimized GeoTIFF (.tif). The server must allow cross-origin range requests.',
+                'A GeoTIFF (.tif), ideally cloud-optimized (COG). It needs a coordinate system. Large files without tiles cannot be read. The server must allow cross-origin range requests.',
               )
             : t(
                 'A Zarr version 3 store, group or array with GeoZarr metadata. The server must allow cross-origin range requests.',
@@ -619,7 +619,7 @@ function RasterTab({ onDone }: { onDone: () => void }) {
         { value: 'wms', label: 'WMS' },
         { value: 'xyz', label: t('XYZ tiles') },
         { value: 'geozarr', label: 'GeoZarr' },
-        { value: 'cog', label: 'COG' },
+        { value: 'cog', label: 'GeoTIFF / COG' },
       ]}
       label={t('Raster source')}
     />

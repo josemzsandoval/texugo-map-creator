@@ -77,8 +77,12 @@ You need Node 20 or later.
     WMS layer.
   - GeoZarr (Zarr version 3 with the GeoZarr conventions), read directly from its URL. Draw
     one variable with a colour ramp and a legend, or three as red, green and blue.
-  - Cloud Optimized GeoTIFF (COG), read directly from its URL. Draw one band with a colour ramp
-    and a legend, three as red, green and blue, or the colours that the file gives its classes.
+  - GeoTIFF, ideally cloud-optimized (COG), read directly from its URL. Draw one band with a
+    colour ramp and a legend, three as red, green and blue, or the colours that the file gives
+    its classes. The server must support range requests, and the file must hold its position and
+    coordinate system. Files without tiles are read only up to 4096 × 4096 pixels, and large ones
+    without overviews are drawn only when you zoom in. For the rest, make a COG with GDAL:
+    `gdal_translate input.tif output.tif -of COG`.
   - OGC API Features and WFS. The app lists the collections or feature types, then
     loads one GeoJSON request with a feature limit.
 - **Service legends** appear in the layer list. WMS layers use the `LegendURL` from

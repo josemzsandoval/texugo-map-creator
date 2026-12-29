@@ -11,7 +11,7 @@ const LABELS: Record<SourceKind, string> = {
   tilejson: 'TileJSON',
   pmtiles: 'PMTiles',
   geozarr: 'GeoZarr',
-  cog: 'COG',
+  cog: 'GeoTIFF / COG',
   'raster-xyz': tKey('Raster tiles'),
   wms: 'WMS',
   ogcapi: 'OGC API',
