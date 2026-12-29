@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { tileCoords } from '@/sources/raster/protocol';
+import { levelFor, renderTile, suggestRange, zoomRange } from '@/sources/raster/render';
 import { MemoryZarr, WORLD, worldAttrs } from '@/test/zarr';
 
 import { fillAttribute } from './chunks';
 import { crsOf } from './crs';
 import { openDataset } from './metadata';
-import { levelFor, renderTile, suggestRange, zoomRange } from './render';
-import { geozarrTiles, parseGeoZarrUrl, tileCoords, type GeoZarrSpec } from './url';
+import { geozarrTiles, parseGeoZarrUrl, type GeoZarrSpec } from './url';
 
 const URL_ = 'https://data.test/s.zarr';
 const yx = ['y', 'x'];

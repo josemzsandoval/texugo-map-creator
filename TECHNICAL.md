@@ -45,6 +45,7 @@ Every source describes itself in the style, so another viewer needs nothing more
 | TileJSON           | `vector` / `raster`, `url`                                                         |
 | XYZ                | `vector` / `raster`, `tiles`                                                       |
 | GeoZarr            | `raster`, `tiles: [geozarr://tile/{z}/{x}/{y}?…]` (see below)                      |
+| COG                | `raster`, `tiles: [cog://tile/{z}/{x}/{y}?…]` (see below)                          |
 | WMS                | `raster`, `tiles: [GetMap … BBOX={bbox-epsg-3857}]`                                |
 
 How each source was added is kept in `metadata.texugo_map_creator.sources[id]`. The editors
@@ -56,16 +57,27 @@ Fields, class breaks, categories and filter counts come from `data/features.ts`:
 - Vector tiles: `querySourceFeatures` on the tiles loaded now. The TileJSON or PMTiles
   `vector_layers` add the field names.
 
-## GeoZarr
+## Rasters read from a URL
 
-`src/sources/geozarr/` reads [GeoZarr](https://github.com/zarr-developers/geozarr-spec) by URL
-and draws it as raster tiles, through a `geozarr://` protocol registered in `MapCanvas`. It
-imports nothing from the rest of the app: `vite.geozarr.config.ts` also builds it into
-`dist/geozarr-protocol.js`, for other MapLibre viewers.
+GeoZarr and COG are drawn in the browser as raster tiles, through the `geozarr://` and `cog://`
+protocols registered in `MapCanvas`. `src/sources/raster/` holds what they share: `model.ts` (what
+a format must provide), `render.ts` (projection, choice of level, colours), `cache.ts` and
+`formats.ts` (what the app uses). Nothing in these three folders imports the rest of the app:
+`vite.protocols.config.ts` also builds each reader into one module for other MapLibre viewers,
+`dist/geozarr-protocol.js` and `dist/cog-protocol.js`.
 
-- **The tile URL is the record of what is drawn** (`url.ts`): store (`url`), one `var` (colour
-  ramp) or three (red, green, blue), `range`, `ramp` (a name, for the editor), `colors` (what is
-  drawn) and `sel=<dimension>:<position>`. Published maps depend on it: extend it, don't change it.
+- **The tile URL is the record of what is drawn** (`raster/url.ts`): the address (`url`), one `var`
+  or `band` (colour ramp) or three (red, green, blue), `range`, `ramp` (a name, for the editor) and
+  `colors` (what is drawn). Published maps depend on it: extend it, don't change it.
+- **Speed:** tiles are drawn on the main thread. The projection runs on a grid and is
+  interpolated; decoded blocks are shared and kept up to 256 MB. Large data without overviews
+  starts at a closer zoom, with the extent preview that large GeoJSON uses.
+
+### GeoZarr
+
+`src/sources/geozarr/` reads [GeoZarr](https://github.com/zarr-developers/geozarr-spec).
+
+- **In the tile URL**, `sel=<dimension>:<position>` picks a position along other dimensions.
 - **Supported data:** Zarr version 3 with the `proj` and `spatial` conventions, and `multiscales`
   if it has levels. They are recognised by their attributes, not by the version in
   `zarr_conventions`. GeoZarr 1.0 was a draft in review when this was written (December 2026) and
@@ -75,11 +87,29 @@ imports nothing from the rest of the app: `vite.geozarr.config.ts` also builds i
 - **Levels** use their own `spatial:transform` and the shape of their array. The relative `scale`
   of `multiscales` is ignored, because public stores have wrong ones.
 - **No data:** the `_FillValue` attribute, or else the array's `fill_value`.
-- **Speed:** tiles are drawn on the main thread. The projection runs on a grid and is
-  interpolated; decoded chunks are shared and kept up to 256 MB. Large arrays without overviews
-  start at a closer zoom, with the extent preview that large GeoJSON uses.
 - **Positions:** Sentinel-2 products of the EOPF Explorer seem to give the centre of the first
   cell as the corner, so they can be drawn up to half a cell off. The app follows the metadata.
+
+### COG
+
+`src/sources/cog/` reads Cloud Optimized GeoTIFFs with [geotiff.js](https://geotiffjs.github.io/),
+which fetches and decodes the blocks (in workers). The rest is done here:
+
+- **In the tile URL**, `band` counts from 1, and `palette=1` draws the colours of the file. Other
+  tools use `cog://` followed by the file's address; only `cog://tile/` is ours.
+- **Requests** (`source.ts`): small reads share 64 kB pages. The block cache of geotiff.js is not
+  used, because it can drop blocks that other reads still need.
+- **Levels** are the images marked as reduced. Their positions follow from their real sizes, which
+  are rounded, not exact halves.
+- **The CRS** comes from the EPSG code or, for a system written out in full, from the geokeys
+  (`geotiff-geokeys-to-proj4`, loaded on demand). That table leaves out the shifts of older national
+  datums: `crs.ts` adds the common ones, and the interface warns about the others.
+- **No data:** internal masks, an opacity band and `GDAL_NODATA`. In RGB a pixel is hidden only when
+  none of the three bands has data, because 0 is also a normal dark value.
+- **Colours:** 8-bit RGB is drawn from 0 to 255 unless you change it. JPEG images store YCbCr, which
+  is converted here. A palette starts with nearest-neighbour resampling.
+- **Refused, with the reason:** large files without tiles, big-endian files (geotiff.js 3.0 reads
+  their block positions wrongly), bands of different types, and unknown compressions.
 
 ## deck.gl version pin
 
@@ -100,5 +130,7 @@ Chrome on Windows and check the hexagons and arc colours.
 - deck.gl layers read GeoJSON only. MVT and PMTiles sources are MapLibre-only.
 - GeoZarr: no pixel values on click, no labels for positions along other dimensions (time,
   band), and no Zarr version 2 or plain CF Zarr.
+- COG: no pixel values on click, no legend for the colours of a file, and one file per layer: red,
+  green and blue can't come from three files.
 - Filters use the visual builder only. There is no free-text filter mode yet.
 - Image markers need CORS on the image server, both in the app and in other viewers.

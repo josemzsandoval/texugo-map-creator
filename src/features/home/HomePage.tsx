@@ -299,7 +299,7 @@ export function HomePage() {
               title={t('Add data')}
             >
               {t(
-                'GeoJSON files and URLs, PMTiles, TileJSON and XYZ tiles, GeoZarr, WMS, WFS and OGC API Features.',
+                'GeoJSON files and URLs, PMTiles, TileJSON and XYZ tiles, GeoZarr, COG, WMS, WFS and OGC API Features.',
               )}
             </Feature>
             <Feature icon={<Palette aria-hidden className="h-5 w-5" />} title={t('Style it')}>

@@ -1,0 +1,61 @@
+{
+  "version": 8,
+  "name": "COG (Sentinel-2)",
+  "center": [-9.2, 38.65],
+  "zoom": 9.5,
+  "sources": {
+    "basemap": {
+      "type": "raster",
+      "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tileSize": 256,
+      "attribution": "© OpenStreetMap contributors",
+      "maxzoom": 19
+    },
+    "src_truecolour": {
+      "type": "raster",
+      "tiles": [
+        "cog://tile/{z}/{x}/{y}?url=https%3A%2F%2Fe84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com%2Fsentinel-2-c1-l2a%2F29%2FS%2FMC%2F2026%2F12%2FS2A_T29SMC_20261226T113019_L2A%2FTCI.tif&band=1&band=2&band=3&range=0%2C255"
+      ],
+      "tileSize": 256,
+      "bounds": [-10.1528, 37.8539, -8.8875, 38.849],
+      "maxzoom": 14,
+      "attribution": "Contains modified Copernicus Sentinel data 2026"
+    }
+  },
+  "layers": [
+    {
+      "id": "basemap",
+      "type": "raster",
+      "source": "basemap"
+    },
+    {
+      "id": "lyr_772ece5d",
+      "type": "raster",
+      "source": "src_truecolour",
+      "paint": {
+        "raster-opacity": 1
+      },
+      "metadata": {
+        "texugo_map_creator": {
+          "layer_id": "src_truecolour"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "texugo_map_creator": {
+      "schema_version": 1,
+      "title": "COG (Sentinel-2)",
+      "sources": {
+        "src_truecolour": {
+          "kind": "cog",
+          "title": "Sentinel-2, 26 December 2026",
+          "url": "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/29/S/MC/2026/12/S2A_T29SMC_20261226T113019_L2A/TCI.tif",
+          "extent": [-10.1528, 37.8539, -8.8875, 38.849]
+        }
+      },
+      "deck": [],
+      "description": "A Sentinel-2 true-colour image of Lisboa read directly from a Cloud Optimized GeoTIFF."
+    }
+  }
+}

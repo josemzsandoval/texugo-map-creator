@@ -6,7 +6,7 @@
   "description": "Texugo Map Creator: compose a map in the browser and export it as a MapLibre style (with deck.gl overlays).",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.geozarr.config.ts",
+    "build": "tsc -b && vite build && vite build --config vite.protocols.config.ts --mode geozarr && vite build --config vite.protocols.config.ts --mode cog",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
@@ -37,6 +37,8 @@
     "@tanstack/react-query": "^5.62.0",
     "@tanstack/react-virtual": "^3.14.33",
     "clsx": "^2.1.1",
+    "geotiff": "^3.0.5",
+    "geotiff-geokeys-to-proj4": "^2026.12.12",
     "i18next": "^24.2.3",
     "maplibre-gl": "^5.24.0",
     "pmtiles": "^4.3.0",

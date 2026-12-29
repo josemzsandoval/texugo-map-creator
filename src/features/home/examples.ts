@@ -49,6 +49,14 @@ export const EXAMPLES: Example[] = [
     description: tKey('A satellite scene of Lisboa, read directly from a GeoZarr store.'),
     online: true,
   },
+  {
+    file: 'cog-sentinel-2.json',
+    title: tKey('COG (Sentinel-2)'),
+    description: tKey(
+      'A true-colour satellite image of Lisboa, read directly from a GeoTIFF file.',
+    ),
+    online: true,
+  },
 ];
 
 const FILES = import.meta.glob<unknown>('/examples/*.json', { import: 'default' });

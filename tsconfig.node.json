@@ -15,7 +15,7 @@
   },
   "include": [
     "vite.config.ts",
-    "vite.geozarr.config.ts",
+    "vite.protocols.config.ts",
     "tailwind.config.ts",
     "eslint.config.js",
     "i18next.config.ts"
