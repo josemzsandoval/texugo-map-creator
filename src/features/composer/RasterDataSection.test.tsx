@@ -165,8 +165,8 @@ describe('COG layers', () => {
     const onOpenChange = vi.fn();
     show(<AddLayerDialog open onOpenChange={onOpenChange} />);
     await userEvent.click(screen.getByRole('tab', { name: 'Raster / WMS' }));
-    await userEvent.click(screen.getByRole('button', { name: 'COG' }));
-    await userEvent.type(screen.getByLabelText('COG address'), address);
+    await userEvent.click(screen.getByRole('button', { name: 'GeoTIFF / COG' }));
+    await userEvent.type(screen.getByLabelText('GeoTIFF / COG address'), address);
     await userEvent.click(screen.getByRole('button', { name: 'Read the file' }));
     expect(await screen.findByLabelText('Red')).toHaveValue('1');
     await userEvent.selectOptions(screen.getByLabelText('Red'), '4');

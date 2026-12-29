@@ -45,7 +45,7 @@ Every source describes itself in the style, so another viewer needs nothing more
 | TileJSON           | `vector` / `raster`, `url`                                                         |
 | XYZ                | `vector` / `raster`, `tiles`                                                       |
 | GeoZarr            | `raster`, `tiles: [geozarr://tile/{z}/{x}/{y}?…]` (see below)                      |
-| COG                | `raster`, `tiles: [cog://tile/{z}/{x}/{y}?…]` (see below)                          |
+| GeoTIFF / COG      | `raster`, `tiles: [cog://tile/{z}/{x}/{y}?…]` (see below)                          |
 | WMS                | `raster`, `tiles: [GetMap … BBOX={bbox-epsg-3857}]`                                |
 
 How each source was added is kept in `metadata.texugo_map_creator.sources[id]`. The editors
@@ -90,11 +90,13 @@ a format must provide), `render.ts` (projection, choice of level, colours), `cac
 - **Positions:** Sentinel-2 products of the EOPF Explorer seem to give the centre of the first
   cell as the corner, so they can be drawn up to half a cell off. The app follows the metadata.
 
-### COG
+### GeoTIFF / COG
 
 `src/sources/cog/` reads Cloud Optimized GeoTIFFs with [geotiff.js](https://geotiffjs.github.io/),
 which fetches and decodes the blocks (in workers). The rest is done here:
 
+- **Ordinary GeoTIFFs** go the same way. Without tiles, the strips are the blocks, and the file may
+  have at most 4096 × 4096 pixels (`MAX_UNTILED`). Without overviews, a large file gets a `minzoom`.
 - **In the tile URL**, `band` counts from 1, and `palette=1` draws the colours of the file. Other
   tools use `cog://` followed by the file's address; only `cog://tile/` is ours.
 - **Requests** (`source.ts`): small reads share 64 kB pages. The block cache of geotiff.js is not
