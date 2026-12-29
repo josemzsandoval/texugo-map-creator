@@ -38,6 +38,7 @@ import {
   setTitle,
   updateDataLayer,
   updateDeckLayer,
+  updateSource,
   WORLD_VIEW,
   withBasemap,
   withOpacity,
@@ -92,6 +93,8 @@ export interface ComposerState {
   setTitle: (title: string) => void;
   setDescription: (description: string) => void;
   setSourceTitle: (sourceId: string, title: string) => void;
+  /** Replace what a source reads (its layers stay). */
+  updateSource: (sourceId: string, source: SourceSpecification) => void;
   setBasemap: (source: SourceSpecification | null) => void;
   setView: (view: MapView) => void;
   setGlobe: (on: boolean) => void;
@@ -308,6 +311,7 @@ export const useComposer = create<ComposerState>()(
       setTitle: (title) => set((s) => ({ style: setTitle(s.style, title) })),
       setDescription: (d) => set((s) => ({ style: setDescription(s.style, d) })),
       setSourceTitle: (id, title) => set((s) => ({ style: setSourceTitle(s.style, id, title) })),
+      updateSource: (id, source) => set((s) => ({ style: updateSource(s.style, id, source) })),
       setBasemap: (source) => set((s) => ({ style: withBasemap(s.style, source) })),
       setView: (view) => set({ view }),
       setGlobe: (on) => set({ style: withGlobe(get().style, on) }),

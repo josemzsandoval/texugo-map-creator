@@ -141,9 +141,13 @@ export const SYMBOLOGY_EXAMPLE = {
 export const VIEWER_SNIPPET = `import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
+import { geozarrProtocol } from 'https://josemzsandoval.github.io/texugo-map-creator/geozarr-protocol.js';
 
 // Only needed when the map has PMTiles sources (pmtiles://…).
 maplibregl.addProtocol('pmtiles', new Protocol().tile);
+
+// Only needed when the map has GeoZarr sources (geozarr://…).
+maplibregl.addProtocol('geozarr', geozarrProtocol);
 
 const map = new maplibregl.Map({
   container: 'map',

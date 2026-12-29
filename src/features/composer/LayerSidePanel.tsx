@@ -14,6 +14,7 @@ import type { DataStyleLayer, VectorStyleLayer } from '@/map/types';
 
 import { useComposer } from './composerSlice';
 import { FilterPanel } from './FilterPanel';
+import { GeoZarrStyleSection } from './GeoZarrStyleSection';
 import { LabelsSection } from './LabelsSection';
 import { RasterStyleSection } from './RasterStyleSection';
 import { SourceKindBadge } from './SourceKindBadge';
@@ -123,6 +124,7 @@ export function LayerSidePanel({
               {t('The WMS draws this image with its own style; you can adjust how it is shown.')}
             </Alert>
           )}
+          {info?.kind === 'geozarr' && <GeoZarrStyleSection key={sourceId} sourceId={sourceId} />}
           <RasterStyleSection styleLayer={styleLayer} />
           <ZoomRangeSection styleLayer={styleLayer} />
         </div>

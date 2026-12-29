@@ -1,6 +1,6 @@
 /**
  * The legend of a raster map service layer (src/symbology/rasterLegend.ts): WMS
- * legend images, or the ArcGIS REST legend.
+ * legend images, the ArcGIS REST legend, or the colour ramp of a GeoZarr variable.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -80,10 +80,30 @@ function ArcgisLegend({ root }: { root: string }) {
   );
 }
 
+function RampLegend({ legend }: { legend: Extract<RasterLegendSource, { kind: 'ramp' }> }) {
+  const { i18n } = useTranslation();
+  const text = (n: number) => n.toLocaleString(i18n.language, { maximumSignificantDigits: 6 });
+  return (
+    <>
+      <div className="mb-1 truncate font-medium text-slate-700">{legend.field}</div>
+      <div
+        className="h-3 w-full rounded-sm ring-1 ring-black/10"
+        style={{ background: `linear-gradient(90deg, ${legend.colors.join(', ')})` }}
+      />
+      <div className="mt-0.5 flex justify-between tabular-nums">
+        <span>{text(legend.range[0])}</span>
+        <span>{text(legend.range[1])}</span>
+      </div>
+    </>
+  );
+}
+
 export function RasterLegend({ legend }: { legend: RasterLegendSource }) {
   return (
     <div className="text-xs text-slate-600" data-testid="legend">
-      {legend.kind === 'arcgis' ? (
+      {legend.kind === 'ramp' ? (
+        <RampLegend legend={legend} />
+      ) : legend.kind === 'arcgis' ? (
         <ArcgisLegend root={legend.root} />
       ) : (
         <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">

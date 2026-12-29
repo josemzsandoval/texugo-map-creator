@@ -321,6 +321,17 @@ export function setSourceTitle(
   }));
 }
 
+/** Replace a source's definition (its layers and details stay). */
+export function updateSource(
+  style: StyleSpecification,
+  sourceId: string,
+  source: SourceSpecification,
+): StyleSpecification {
+  const old = style.sources[sourceId];
+  if (!old || JSON.stringify(old) === JSON.stringify(source)) return style;
+  return { ...style, sources: { ...style.sources, [sourceId]: source } };
+}
+
 /** Replace the basemap (key of BASEMAPS, a custom XYZ template, or none). */
 export function withBasemap(
   style: StyleSpecification,
