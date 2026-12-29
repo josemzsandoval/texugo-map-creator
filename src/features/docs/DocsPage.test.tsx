@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { SCHEMA_URL } from '@/document/meta';
 import { validateDocument } from '@/document/validate';
 import { currentRoute } from '@/router';
+import { DATA_EXAMPLES } from '@/sources/examples';
 import { parseSymbologyFile } from '@/symbology/symbologyFile';
 
 import { DocsPage } from './DocsPage';
@@ -56,6 +57,7 @@ describe('documentation page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Documentation' })).toBeVisible();
     for (const name of [
       'What Texugo Map Creator is',
+      'Example data',
       'The map document',
       'The JSON Schemas',
       'Opening a map',
@@ -77,6 +79,14 @@ describe('documentation page', () => {
     const text = document.body.textContent ?? '';
     expect(text).not.toContain('{{');
     expect(text).not.toContain('\u0000');
+  });
+
+  it('lists the example data with its source', () => {
+    render(<DocsPage />);
+    expect(
+      screen.getAllByRole('link', { name: 'Data source' }).map((a) => a.getAttribute('href')),
+    ).toEqual(DATA_EXAMPLES.map((e) => e.sourceUrl));
+    for (const { url } of DATA_EXAMPLES) expect(screen.getByText(url)).toBeInTheDocument();
   });
 
   it('scrolls to a section without leaving the page', async () => {

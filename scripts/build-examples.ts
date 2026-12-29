@@ -10,6 +10,7 @@ import { validateDocument } from '@/document/validate';
 import { exportStyle, useComposer } from '@/features/composer/composerSlice';
 import { BASEMAPS, basemapSource, type Basemap } from '@/features/composer/basemaps';
 import { cogTiles } from '@/sources/cog/url';
+import { SENTINEL_COG, SENTINEL_ZARR } from '@/sources/examples';
 import { flatgeobufTiles, SOURCE_LAYER } from '@/sources/flatgeobuf/url';
 import { geozarrTiles } from '@/sources/geozarr/url';
 import { applyRenderer } from '@/symbology/renderers';
@@ -241,8 +242,7 @@ s().setTitle('GeoZarr (Sentinel-2)');
 s().setDescription(
   'A Sentinel-2 scene of Lisboa read directly from a GeoZarr store and drawn in natural colours.',
 );
-const scene =
-  'https://s3.explorer.eopf.copernicus.eu/esa-zarr-sentinel-explorer-fra/tests-output/sentinel-2-l2a/S2A_MSIL2A_20260920T113331_N0512_R080_T29SMC_20260920T200215.zarr/measurements/reflectance';
+const scene = SENTINEL_ZARR;
 s().addSource({
   id: 'src_sentinel2',
   source: {
@@ -270,8 +270,7 @@ s().setTitle('COG (Sentinel-2)');
 s().setDescription(
   'A Sentinel-2 true-colour image of Lisboa read directly from a Cloud Optimized GeoTIFF.',
 );
-const image =
-  'https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/sentinel-2-c1-l2a/29/S/MC/2026/12/S2A_T29SMC_20261226T113019_L2A/TCI.tif';
+const image = SENTINEL_COG;
 s().addSource({
   id: 'src_truecolour',
   source: {
